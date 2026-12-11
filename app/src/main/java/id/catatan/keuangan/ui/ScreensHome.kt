@@ -100,7 +100,7 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
             Text(
                 text = arusKasText,
                 style = androidx.compose.material3.MaterialTheme.typography.displayLarge,
-                fontSize = adaptiveMoneyFontSize(sisaText).sp,
+                fontSize = adaptiveMoneyFontSize(arusKasText).sp,
                 color = if (arusKasBersih < 0) Merah else Navy,
                 maxLines = 1
             )
