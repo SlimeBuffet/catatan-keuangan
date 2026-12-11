@@ -124,6 +124,11 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
     var ocrFailed by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var categoryPickerIndex by remember { mutableStateOf<Int?>(null) }
+    var categorySearch by remember { mutableStateOf("") }
+    val categoryOptions = remember(categories) {
+        orderedCategoriesForPicker(categories, "keluar")
+    }
 
     fun rebuildItems(allStrips: List<List<String>>) {
         val merged = mergeReceiptStripsAll(allStrips)
@@ -431,28 +436,24 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                             )
                         }
                         SpacerH(4)
-                        // P0-6: dulu hanya 8 kategori pertama — sekarang SEMUA
-                        // kategori Keluar, berkelompok induk → anak.
-                        val catById = categories.associateBy { it.id }
-                        val keluarGrouped = orderedCategoriesForPicker(categories, "keluar")
-                        Text(
-                            text = "Ditebak: ${cat?.name ?: "Belum ada"} — ketuk untuk ganti",
-                            fontSize = 12.sp, color = AbuTeks
-                        )
-                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(keluarGrouped) { c ->
-                                val parent = c.parentId?.let { catById[it] }
-                                androidx.compose.material3.FilterChip(
-                                    selected = item.categoryId == c.id,
-                                    onClick = {
-                                        items = items.toMutableList().also { it[idx] = item.copy(categoryId = c.id) }
-                                    },
-                                    label = { Text(if (parent != null) "${parent.name} › ${c.name}" else c.name) },
-                                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = BiruMuda, selectedLabelColor = Navy
-                                    )
-                                )
-                            }
+                        val parentName = cat?.parentId?.let { parentId ->
+                            categories.firstOrNull { it.id == parentId }?.name
+                        }
+                        Text("Kategori barang", fontSize = 12.sp, color = AbuTeks)
+                        OutlinedButton(
+                            onClick = {
+                                categoryPickerIndex = idx
+                                categorySearch = ""
+                            },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = ButtonShape
+                        ) {
+                            Text(
+                                text = if (parentName != null && cat != null) "${parentName} › ${cat.name}"
+                                    else cat?.name ?: "Pilih kategori",
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text("Ubah")
                         }
                     }
                 }
@@ -558,6 +559,73 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                 ) { items = emptyList(); strips = emptyList(); receiptTotal = 0L; ocrFailed = false; status = "Ambil foto struk dengan kamera, atau pilih dari galeri." }
             }
         }
+    }
+
+    if (categoryPickerIndex != null) {
+        val normalizedQuery = categorySearch.trim().lowercase()
+        val filteredCategories = categoryOptions.filter { option ->
+            val parentName = option.parentId?.let { parentId ->
+                categories.firstOrNull { it.id == parentId }?.name.orEmpty()
+            }.orEmpty()
+            normalizedQuery.isBlank() ||
+                option.name.lowercase().contains(normalizedQuery) ||
+                parentName.lowercase().contains(normalizedQuery)
+        }
+        AlertDialog(
+            onDismissRequest = { categoryPickerIndex = null },
+            title = { Text("Pilih kategori pengeluaran") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = categorySearch,
+                        onValueChange = { categorySearch = it },
+                        label = { Text("Cari kategori") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SpacerH(8)
+                    if (filteredCategories.isEmpty()) {
+                        Text("Tidak ada kategori yang cocok. Coba kata kunci lain.", color = AbuTeks)
+                    } else {
+                        LazyColumn(modifier = Modifier.height(340.dp)) {
+                            items(filteredCategories, key = { it.id }) { option ->
+                                val parentName = option.parentId?.let { parentId ->
+                                    categories.firstOrNull { it.id == parentId }?.name
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .androidx.compose.foundation.clickable {
+                                            val targetIndex = categoryPickerIndex
+                                            if (targetIndex != null && targetIndex in items.indices) {
+                                                items = items.toMutableList().also { current ->
+                                                    current[targetIndex] = current[targetIndex].copy(categoryId = option.id)
+                                                }
+                                            }
+                                            categoryPickerIndex = null
+                                        }
+                                        .padding(vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CategoryIconChip(option.icon, option.color, 32)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
+                                        Text(option.name, fontWeight = FontWeight.Medium)
+                                        if (parentName != null) {
+                                            Text(parentName, fontSize = 12.sp, color = AbuTeks)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { categoryPickerIndex = null }) { Text("Tutup") }
+            },
+            shape = DialogShape
+        )
     }
 
     if (showResetConfirm) {
