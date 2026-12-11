@@ -169,7 +169,7 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
 
 @Composable
 private fun BillReminders(vm: AppViewModel, maxLines: Int, onNavigate: (String) -> Unit) {
-    val bills by vm.repo.billsFlow.collectAsState(initial = emptyList())
+    val bills by vm.repo.billsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
     val settings by vm.settings.collectAsStateWithLifecycle()
     val month = monthIso()
     val today = LocalDate.now()
