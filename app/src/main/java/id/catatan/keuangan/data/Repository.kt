@@ -253,6 +253,81 @@ class AppRepository(context: Context) {
         return result
     }
 
+    /**
+     * Simpan seluruh baris satu struk sebagai satu operasi keuangan atomik.
+     * Tidak ada transaksi maupun mutasi saldo yang tertinggal bila satu
+     * kategori, dompet, atau item tidak valid.
+     */
+    suspend fun addReceiptTransactionsAtomically(
+        entries: List<Pair<Transaction, PriceEntry>>
+    ): AddResult {
+        if (entries.isEmpty()) return AddResult.Error("Tidak ada barang untuk disimpan.")
+
+        val first = entries.first().first
+        if (first.kind != "keluar") {
+            return AddResult.Error("Foto struk hanya boleh membuat transaksi Uang Keluar.")
+        }
+
+        var totalAmount = 0L
+        for ((transaction, _) in entries) {
+            if (transaction.kind != "keluar") {
+                return AddResult.Error("Semua baris struk harus berupa Uang Keluar.")
+            }
+            if (transaction.amount <= 0) {
+                return AddResult.Error("Setiap barang harus memiliki jumlah lebih dari Rp 0.")
+            }
+            if (transaction.walletId != first.walletId || transaction.space != first.space) {
+                return AddResult.Error("Semua barang dalam satu struk harus memakai dompet dan ruang yang sama.")
+            }
+            try {
+                totalAmount = Math.addExact(totalAmount, transaction.amount)
+            } catch (_: ArithmeticException) {
+                return AddResult.Error("Total struk terlalu besar untuk disimpan.")
+            }
+        }
+
+        var result: AddResult = AddResult.Error("Struk tidak dapat disimpan.")
+        db.withTransaction {
+            val wallet = db.wallets().byId(first.walletId)
+            if (wallet == null) {
+                result = AddResult.Error("Dompet tidak ditemukan.")
+                return@withTransaction
+            }
+            if (wallet.space != first.space) {
+                result = AddResult.Error("Dompet tidak sesuai dengan ruang aktif.")
+                return@withTransaction
+            }
+
+            for ((transaction, priceEntry) in entries) {
+                val category = db.categories().byId(transaction.categoryId)
+                if (category == null || category.kind != "keluar") {
+                    result = AddResult.Error("Kategori untuk barang \"${transaction.priceItemName ?: "struk"}\" tidak ditemukan atau bukan kategori Uang Keluar.")
+                    return@withTransaction
+                }
+                if (priceEntry.quantity <= 0 || priceEntry.unitPrice <= 0 ||
+                    priceEntry.itemName.isBlank() || priceEntry.space != first.space
+                ) {
+                    result = AddResult.Error("Data harga barang \"${priceEntry.itemName}\" tidak valid.")
+                    return@withTransaction
+                }
+            }
+
+            if (db.wallets().withdrawIfEnough(first.walletId, totalAmount) == 0) {
+                result = AddResult.Error("Saldo dompet tidak cukup untuk menyimpan seluruh struk sebesar ${id.catatan.keuangan.util.formatRupiah(totalAmount)}.")
+                return@withTransaction
+            }
+
+            var firstId = 0L
+            for ((transaction, priceEntry) in entries) {
+                val transactionId = db.transactions().insert(transaction)
+                if (firstId == 0L) firstId = transactionId
+                db.prices().insert(priceEntry.copy(transactionId = transactionId))
+            }
+            result = AddResult.Ok(firstId)
+        }
+        return result
+    }
+
     /** Edit transaksi: balikkan efek lama, terapkan efek baru, dalam satu transaksi DB. */
     suspend fun updateTransaction(old: Transaction, new: Transaction): AddResult {
         if (new.id != old.id) return AddResult.Error("ID transaksi tidak boleh berubah saat diedit.")
