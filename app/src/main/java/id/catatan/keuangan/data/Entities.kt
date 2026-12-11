@@ -324,12 +324,17 @@ interface TransferDao {
 
 @Dao
 interface BudgetDao {
-    @Query("SELECT * FROM budgets WHERE month = :month ORDER BY categoryId") suspend fun byMonth(month: String): List<Budget>
+    @Query("SELECT * FROM budgets WHERE month = :month ORDER BY categoryId, owner, space") suspend fun byMonth(month: String): List<Budget>
     @Query("SELECT * FROM budgets ORDER BY month, categoryId") fun allFlow(): Flow<List<Budget>>
     @Query("SELECT * FROM budgets") suspend fun all(): List<Budget>
-    @Query("SELECT * FROM budgets WHERE categoryId = :catId AND month = :month LIMIT 1") suspend fun one(catId: Long, month: String): Budget?
+    @Query("SELECT * FROM budgets WHERE categoryId = :catId AND month = :month AND (:space IS NULL OR space = :space) AND (:owner IS NULL OR owner = :owner) ORDER BY id DESC LIMIT 1")
+    suspend fun one(catId: Long, month: String, space: String?, owner: String?): Budget?
+    @Query("SELECT * FROM budgets WHERE categoryId = :catId AND month = :month AND owner = :owner AND space = :space ORDER BY id DESC")
+    suspend fun byScope(catId: Long, month: String, owner: String, space: String): List<Budget>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(b: Budget): Long
-    @Query("DELETE FROM budgets WHERE categoryId = :catId AND month = :month") suspend fun delete(catId: Long, month: String)
+    @Query("DELETE FROM budgets WHERE categoryId = :catId AND month = :month AND owner = :owner AND space = :space")
+    suspend fun deleteByScope(catId: Long, month: String, owner: String, space: String)
+    @Query("DELETE FROM budgets WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM budgets") suspend fun deleteAll()
 }
 
