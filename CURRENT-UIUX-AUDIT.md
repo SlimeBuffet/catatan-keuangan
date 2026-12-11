@@ -28,7 +28,7 @@ These scores indicate estimated alignment based on source evidence only.
 | Area | Static score / 5 | Status | Key reason |
 |---|---:|---|---|
 | Visual identity and tokens | 3.5 | Partial pass | Consistent Navy/Slate/Blue foundation, Outfit/Work Sans, contrast helper and token tests; still many inline styles and text literals |
-| Navigation / IA | 3.0 | Improving | Four frequent destinations use a compact bottom bar; secondary modules remain in the drawer; wide-window rail is still open |
+| Navigation / IA | 3.5 | Improving | Compact uses four bottom tabs; >=600dp uses a four-destination rail; secondary modules remain in drawer |
 | Dashboard hierarchy | 3.5 | Partial pass | Money-first summary and quick actions; main metric is now explicitly labelled monthly net cash flow, with wallet balance shown separately |
 | Transaction entry | 3.0 | Partial pass | Amount/category/wallet/date flow exists; draft state and direct DAO access remain concerns |
 | Category discovery | 3.5 | Partial pass | Transaction/receipt and budget creation now use broad searchable category selection; device/usability validation remains open |
@@ -59,7 +59,7 @@ These scores indicate estimated alignment based on source evidence only.
 - Compact navigation uses `ModalNavigationDrawer` with a top app bar.
 - Four high-frequency destinations (`Beranda`, `Riwayat`, `Batas`, `Laporan`) now have a persistent bottom `NavigationBar`; infrequent modules stay in the drawer.
 - Non-home pages show an Up/back button.
-- The phone bottom `NavigationBar` is implemented for four primary destinations; `NavigationRail` for wider windows is not yet implemented.
+- The phone bottom `NavigationBar` and a width-aware `NavigationRail` (screen width >=600dp) are implemented for the same four primary destinations. Device/tablet verification remains open.
 - Activity Manifest has no explicit `windowSoftInputMode="adjustResize"`.
 - `MainActivity.onCreate` does not visibly call `enableEdgeToEdge()`.
 
@@ -67,7 +67,7 @@ These scores indicate estimated alignment based on source evidence only.
 The drawer remains useful for secondary modules, while the bottom bar removes one extra step for the four most frequent destinations. The layout is not yet adaptive to wider windows. With targetSdk 36, current Android edge-to-edge expectations make safe system-bar and IME handling a required device-test item.
 
 **Required change**
-The compact-phone baseline now uses four primary destinations. Next, adapt to NavigationRail/persistent drawer at wider widths and test back stack + system insets. Do not add every secondary module to the bottom navigation.
+Compact windows use four primary destinations in the bottom bar; wider windows (>=600dp) use a NavigationRail. Next, verify actual 600–840dp and 840dp+ devices, back stack, system insets and tablet content layout. Do not add every secondary module to primary navigation.
 
 ### 2.2 Dashboard and money semantics
 **File:** `app/src/main/java/id/catatan/keuangan/ui/ScreensHome.kt`
@@ -263,7 +263,7 @@ The source patch in the audit commit fixes the missing import, removes contradic
 | UX-002 | P0 | Database and JSON backups lack app-level encryption | Threat model, key-management review, encrypted export/restore tests |
 | UX-003 | P0 | CI unit test compilation currently failed at baseline | New head Actions green; test report artifact available |
 | UX-004 | Source fix applied / QA pending | Home main metric renamed to “Arus kas bersih”; daily figure now describes month-to-date average instead of implying a future safe-to-spend forecast | Validate wording comprehension with users and verify wallet balance remains a distinct metric |
-| UX-005 | P1 | Wide-window navigation is not adaptive; phone navigation now has four primary tabs | NavigationRail/drawer tablet layout, back-stack and system-inset tests |
+| UX-005 | P1 | Adaptive navigation is source-implemented but not device-verified | 600–840dp and 840dp+ screenshots, rail selection/back-stack and system-inset tests |
 | UX-006 | P1 | Screen composables directly access Room | Repository/use-case boundary and tests for critical reads/writes |
 | UX-007 | P1 | Draft state uses transient remember | Rotation/process death draft tests for transaction and receipt |
 | UX-008 | P1 | No complete edge-to-edge/IME verification | API 35/36 device screenshot and keyboard walkthrough |

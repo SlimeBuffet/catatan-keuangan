@@ -30,13 +30,13 @@
 
 ## Phase 1 — Product navigation and visual standard
 
-**Implementation note (12 Dec 2026):** The budget creation category selector uses a searchable selector based on the same broad parent taxonomy as transaction entry. The Home metric is labelled as month-to-date net cash flow, with its daily figure clarified as an average from the start of the month. Compact navigation now has four primary destinations (`Beranda`, `Riwayat`, `Batas`, `Laporan`); secondary destinations stay in the drawer. These are source-level changes only; no device screenshot, TalkBack or user-comprehension result is claimed.
+**Implementation note (12 Dec 2026):** The budget creation category selector uses a searchable selector based on the same broad parent taxonomy as transaction entry. The Home metric is labelled as month-to-date net cash flow, with its daily figure clarified as an average from the start of the month. Compact navigation has four primary bottom tabs (`Beranda`, `Riwayat`, `Batas`, `Laporan`); widths >=600dp use a matching NavigationRail. Secondary destinations stay in the drawer; device-level verification remains open. These are source-level changes only; no device screenshot, TalkBack or user-comprehension result is claimed.
 
 **Goal:** same visual language, easier navigation, no redesign churn.
 
 1. Use four compact primary destinations: Beranda, Riwayat, Batas, Laporan. **Implemented in source**; automated and device-level navigation verification remains open.
 2. Keep infrequent secondary destinations in the drawer, with a drawer shortcut available from secondary screens.
-3. Add responsive NavigationRail/persistent drawer for wide windows and verify tab/back-stack restoration.
+3. **NavigationRail implemented in source** at screen width >=600dp; verify 600–840dp and 840dp+ layouts plus tab/back-stack restoration on devices.
 4. Standardize typography, spacing, buttons, fields, cards, status and empty/error/loading components.
 5. Replace horizontal chip rows for large lists with searchable grouped selectors. **Budget creation selector is now implemented in source**; visual and accessibility verification remains open.
 6. Create screenshot set at 360dp, 393–412dp, 600–840dp and 840dp+, font scale 1.0/1.3/1.5.

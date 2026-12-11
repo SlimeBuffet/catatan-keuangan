@@ -41,6 +41,9 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -239,6 +242,8 @@ fun AppRoot(vm: AppViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val navController = rememberNavController()
+    // Android's medium/expanded width starts at 600dp; use a rail rather than a bottom bar.
+    val useNavigationRail = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     // Bila ada catatan kerusakan dari pembukaan sebelumnya, tampilkan dulu
@@ -389,7 +394,7 @@ fun AppRoot(vm: AppViewModel) {
                     Scaffold(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
                         bottomBar = {
-                            if (currentRoute in BOTTOM_NAV_ROUTES) {
+                            if (currentRoute in BOTTOM_NAV_ROUTES && !useNavigationRail) {
                                 NavigationBar(
                                     modifier = Modifier.testTag("BottomNavigation"),
                                     containerColor = Latar
@@ -455,11 +460,45 @@ fun AppRoot(vm: AppViewModel) {
                             )
                         }
                     ) { padding ->
-                        NavHost(
-                            navController = navController,
-                            startDestination = "beranda",
-                            modifier = Modifier.padding(padding)
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(padding)
                         ) {
+                            if (useNavigationRail && currentRoute != "catat") {
+                                NavigationRail(
+                                    modifier = Modifier.testTag("PrimaryNavigationRail"),
+                                    containerColor = Latar
+                                ) {
+                                    BOTTOM_NAV_ITEMS.forEach { item ->
+                                        NavigationRailItem(
+                                            selected = currentRoute == item.route,
+                                            onClick = {
+                                                if (currentRoute != item.route) {
+                                                    navController.navigate(item.route) {
+                                                        popUpTo("beranda") { saveState = true }
+                                                        launchSingleTop = true
+                                                        restoreState = true
+                                                    }
+                                                }
+                                            },
+                                            icon = { Icon(item.icon, contentDescription = null) },
+                                            label = { Text(item.label) },
+                                            modifier = Modifier.testTag("RailNav_${item.route}"),
+                                            colors = NavigationRailItemDefaults.colors(
+                                                selectedIconColor = Navy,
+                                                selectedTextColor = Navy,
+                                                indicatorColor = BiruMuda,
+                                                unselectedIconColor = AbuTeks,
+                                                unselectedTextColor = AbuTeks
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            NavHost(
+                                navController = navController,
+                                startDestination = "beranda",
+                                modifier = Modifier.weight(1f)
+                            ) {
                             composable("beranda") {
                                 BerandaScreen(vm = vm, onNavigate = { navController.navigate(it) })
                             }
@@ -484,6 +523,7 @@ fun AppRoot(vm: AppViewModel) {
                             composable("pengaturan") { PengaturanScreen(vm = vm) }
                             composable("catat") {
                                 CatatUangScreen(vm = vm, onDone = { navController.popBackStack() })
+                            }
                             }
                         }
                     }
