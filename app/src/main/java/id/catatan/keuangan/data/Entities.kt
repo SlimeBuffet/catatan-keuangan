@@ -271,6 +271,8 @@ interface WalletDao {
     @Insert suspend fun insert(w: Wallet): Long
     @Update suspend fun update(w: Wallet)
     @Query("UPDATE wallets SET balance = balance + :delta WHERE id = :id") suspend fun adjustBalance(id: Long, delta: Long)
+    /** Penarikan atomik: saldo tidak boleh menjadi negatif. */
+    @Query("UPDATE wallets SET balance = balance - :amount WHERE id = :id AND balance >= :amount") suspend fun withdrawIfEnough(id: Long, amount: Long): Int
     @Query("DELETE FROM wallets") suspend fun deleteAll()
 }
 
@@ -341,6 +343,8 @@ interface BillDao {
     @Query("DELETE FROM bills WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM bills") suspend fun deleteAll()
     @Query("SELECT * FROM bill_payments WHERE month = :month") suspend fun paymentsForMonth(month: String): List<BillPayment>
+    @Query("SELECT * FROM bill_payments WHERE billId = :billId AND month = :month LIMIT 1") suspend fun paymentByMonth(billId: Long, month: String): BillPayment?
+    @Query("SELECT * FROM bill_payments WHERE transactionId = :transactionId LIMIT 1") suspend fun paymentByTransactionId(transactionId: Long): BillPayment?
     @Query("SELECT * FROM bill_payments") suspend fun allPayments(): List<BillPayment>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun markPaid(p: BillPayment)
     @Query("DELETE FROM bill_payments WHERE billId = :billId AND month = :month") suspend fun unmarkPaid(billId: Long, month: String)
@@ -357,6 +361,8 @@ interface DebtDao {
     @Query("DELETE FROM debts WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM debts") suspend fun deleteAll()
     @Insert suspend fun insertPayment(p: DebtPayment): Long
+    @Query("SELECT * FROM debt_payments WHERE transactionId = :transactionId LIMIT 1") suspend fun paymentByTransactionId(transactionId: Long): DebtPayment?
+    @Query("DELETE FROM debt_payments WHERE id = :id") suspend fun deletePaymentById(id: Long)
     @Query("DELETE FROM debt_payments") suspend fun deleteAllPayments()
 }
 
@@ -369,6 +375,7 @@ interface WishDao {
     @Insert suspend fun insert(w: Wish): Long
     @Update suspend fun update(w: Wish)
     @Query("DELETE FROM wishes WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("DELETE FROM wish_deposits WHERE wishId = :wishId") suspend fun deleteDepositsForWish(wishId: Long)
     @Query("DELETE FROM wishes") suspend fun deleteAll()
     @Query("SELECT COALESCE(SUM(amount),0) FROM wish_deposits WHERE wishId = :wishId") suspend fun savedFor(wishId: Long): Long
     @Insert suspend fun insertDeposit(d: WishDeposit): Long
@@ -381,6 +388,7 @@ interface PriceDao {
     @Query("SELECT * FROM price_entries WHERE itemKey = :itemKey ORDER BY date ASC") suspend fun historyFor(itemKey: String): List<PriceEntry>
     @Query("UPDATE price_entries SET itemKey = :newKey, itemName = :newName WHERE itemKey = :oldKey") suspend fun renameItem(oldKey: String, newKey: String, newName: String)
     @Insert suspend fun insert(p: PriceEntry): Long
+    @Query("DELETE FROM price_entries WHERE transactionId = :transactionId") suspend fun deleteByTransactionId(transactionId: Long)
     @Query("DELETE FROM price_entries") suspend fun deleteAll()
 }
 
