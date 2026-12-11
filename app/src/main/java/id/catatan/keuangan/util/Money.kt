@@ -1,6 +1,8 @@
 package id.catatan.keuangan.util
 
 import java.security.MessageDigest
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -115,7 +117,37 @@ fun newSalt(): String {
     return bytes.joinToString("") { "%02x".format(it) }
 }
 
-fun hashSecret(secret: String, salt: String): String = sha256Hex("$salt:$secret")
+/**
+ * PBKDF2-HMAC-SHA256 for new password/PIN hashes.
+ * The same stored "salt:hash" envelope is retained for backward compatibility.
+ */
+private const val SECRET_HASH_ITERATIONS = 210_000
+
+fun hashSecret(secret: String, salt: String): String {
+    val spec = PBEKeySpec(
+        secret.toCharArray(),
+        salt.toByteArray(Charsets.UTF_8),
+        SECRET_HASH_ITERATIONS,
+        256
+    )
+    return try {
+        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(spec).encoded
+            .joinToString("") { "%02x".format(it) }
+    } finally {
+        spec.clearPassword()
+    }
+}
+
+/** Accepts new PBKDF2 hashes and legacy salted SHA-256 hashes during migration. */
+fun verifySecret(secret: String, salt: String, expectedHash: String): Boolean {
+    val expected = expectedHash.toByteArray(Charsets.US_ASCII)
+    val current = hashSecret(secret, salt).toByteArray(Charsets.US_ASCII)
+    if (MessageDigest.isEqual(current, expected)) return true
+
+    val legacy = sha256Hex("$salt:$secret").toByteArray(Charsets.US_ASCII)
+    return MessageDigest.isEqual(legacy, expected)
+}
 
 // ---------------------------------------------------------------------------
 // Matematika Batas Belanja
