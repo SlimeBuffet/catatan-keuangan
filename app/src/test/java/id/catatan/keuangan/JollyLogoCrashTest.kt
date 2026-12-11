@@ -12,13 +12,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ActivityScenario
+import androidx.activity.ComponentActivity
 import id.catatan.keuangan.ui.AppViewModel
 import id.catatan.keuangan.ui.LoginScreen
 import id.catatan.keuangan.ui.SetupScreen
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -42,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 // 2. createAndroidComposeRule + rule.setContent TIDAK BISA dipakai di
 //    sini: MainActivity.onCreate sudah memanggil setContent sendiri,
 //    dan rule.setContent menolak ("has already set content"). Pola yang
-//    benar: createEmptyComposeRule + ActivityScenario.launch(MainActivity)
+//    benar: createEmptyComposeRule + Robolectric.buildActivity(ComponentActivity)
 //    + activity.setContent { ... } langsung (extension activity-compose
 //    memakai ulang ComposeView yang sudah ada), lalu assertion lewat rule.
 //    SEBELUM perbaikan, launch MainActivity sendiri GAGAL dengan
@@ -73,10 +74,13 @@ class JollyLogoCrashTest {
     private fun appViewModel() = AppViewModel(RuntimeEnvironment.getApplication())
 
     private fun launchWithContent(content: @Composable () -> Unit) {
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
-        scenario.onActivity { activity ->
-            activity.setContent { content() }
-        }
+        // Buat host activity langsung lewat Robolectric. ActivityScenario
+        // mencoba memakai AndroidX instrumentation runner yang tidak tersedia
+        // pada local unit test JVM dan menyebabkan RuntimeException sebelum
+        // Compose sempat dirender.
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        controller.get().setContent { content() }
+        composeRule.waitForIdle()
     }
 
     @Test
