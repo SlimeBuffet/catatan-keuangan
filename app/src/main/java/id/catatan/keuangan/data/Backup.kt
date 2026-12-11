@@ -283,8 +283,15 @@ object BackupCodec {
                     }
                     val amount = (obj["amount"] as? JsonPrimitive)?.content?.toLongOrNull()
                     val unit = (priceItem["unitPrice"] as? JsonPrimitive)?.content?.toLongOrNull()
-                    if (amount != null && unit != null && qty != null && amount != qty.toLong() * unit) {
-                        return fail("Ada jumlah transaksi yang tidak sama dengan jumlah barang x harga satuan di struk.")
+                    if (amount != null && unit != null && qty != null) {
+                        val expected = try {
+                            Math.multiplyExact(qty.toLong(), unit)
+                        } catch (_: ArithmeticException) {
+                            return fail("Jumlah barang x harga satuan di struk terlalu besar untuk disimpan.")
+                        }
+                        if (amount != expected) {
+                            return fail("Ada jumlah transaksi yang tidak sama dengan jumlah barang x harga satuan di struk.")
+                        }
                     }
                 }
             }
