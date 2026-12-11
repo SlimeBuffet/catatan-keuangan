@@ -217,6 +217,26 @@ class BackupTest {
     }
 
     @Test
+    fun validate_acceptsNegativeIdsForBuiltInCategoryTaxonomy() {
+        val withNewCategoryIds = syntheticV3
+            .replace("\"id\": 1, \"name\": \"Makan & Minum\"", "\"id\": -1000, \"name\": \"Bahan Pokok\"")
+            .replace("\"categoryId\": 1", "\"categoryId\": -1000")
+        val result = BackupCodec.validateRaw(withNewCategoryIds)
+        assertTrue(result.isSuccess)
+        val dto = BackupCodec.parse(withNewCategoryIds)
+        assertEquals(-1000L, dto.categories[0].id)
+        assertEquals(-1000L, dto.transactions[1].categoryId)
+    }
+
+    @Test
+    fun validate_rejectsOverflowingReceiptQuantityTimesUnitPrice() {
+        val overflow = syntheticV3
+            .replace("\"amount\": 52000", "\"amount\": 1")
+            .replace("\"quantity\": 1, \"unitPrice\": 52000", "\"quantity\": 2147483647, \"unitPrice\": 9223372036854775807")
+        assertTrue(BackupCodec.validateRaw(overflow).isFailure)
+    }
+
+    @Test
     fun parseV2_mapsAllToBersama() {
         val v2 = syntheticV3
             .replace("\"version\": 3", "\"version\": 2")
