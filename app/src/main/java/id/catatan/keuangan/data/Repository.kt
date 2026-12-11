@@ -317,10 +317,22 @@ class AppRepository(context: Context) {
                     result = AddResult.Error("Kategori untuk barang \"${transaction.priceItemName ?: "struk"}\" tidak ditemukan atau bukan kategori Uang Keluar.")
                     return@withTransaction
                 }
-                if (priceEntry.quantity <= 0 || priceEntry.unitPrice <= 0 ||
-                    priceEntry.itemName.isBlank() || priceEntry.space != first.space
+                val expectedItemTotal = try {
+                    Math.multiplyExact(priceEntry.quantity.toLong(), priceEntry.unitPrice)
+                } catch (_: ArithmeticException) {
+                    result = AddResult.Error("Jumlah atau harga barang terlalu besar.")
+                    return@withTransaction
+                }
+                if (
+                    priceEntry.quantity <= 0 || priceEntry.unitPrice <= 0 ||
+                    priceEntry.itemName.isBlank() || priceEntry.space != first.space ||
+                    priceEntry.date != transaction.date ||
+                    priceEntry.itemName.trim() != transaction.priceItemName?.trim() ||
+                    transaction.priceItemQuantity != priceEntry.quantity ||
+                    transaction.priceItemUnitPrice != priceEntry.unitPrice ||
+                    transaction.amount != expectedItemTotal
                 ) {
-                    result = AddResult.Error("Data harga barang \"${priceEntry.itemName}\" tidak valid.")
+                    result = AddResult.Error("Data harga barang \"${priceEntry.itemName}\" tidak konsisten dengan transaksi struk.")
                     return@withTransaction
                 }
             }
