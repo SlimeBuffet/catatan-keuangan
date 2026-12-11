@@ -132,3 +132,20 @@ Tanggal unduh semua file: **2026-12-07** (WIB).
   Seeklogo, LogoHub, dan koleksi logo lain: TIDAK ADA satu pun file
   final yang berasal dari sana. Periksa: semua file di
   `app/src/main/res/drawable/logo_*.png` berasal dari sumber di atas.
+
+
+## Runtime asset policy — checked 2026-12-11
+
+The APK no longer bundles or renders the BCA, Bank Jago, GoPay or ShopeePay raster placeholders from `app/src/main/res/drawable`. Their source/reference files remain here for provenance, but they are **not active UI assets**.
+
+| Provider | Current action | Reason / evidence |
+|---|---|---|
+| BCA | HOLD — neutral generic bank icon in APK | BCA's own brand-assets disclaimer limits downloads to media publication and disallows commercial copying/distribution without written approval. The raster previously used in the APK was derived from a source lockup; do not crop or modify the official file. Source: https://www.bca.co.id/id/tentang-bca/media-riset/pressroom/brand-assets |
+| Bank Jago | HOLD — neutral generic bank icon in APK | Bank Jago announced a new visual identity and logo on 11 June 2026. The archived Play Store icon is now outdated. Current official asset page: https://www.jago.com/id/media-center/media-assets ; current combination-mark asset URL exposed by that page: https://www.jago.com/images/brand/logo-jago-yellow-re.svg |
+| GoPay | HOLD — neutral generic wallet icon in APK | Official media-kit ZIP is archived here, but the project’s existing review records the need for approval. Do not render it until that approval status is resolved. Source: https://gopay.co.id/media-kit |
+| ShopeePay | HOLD — neutral generic wallet icon in APK | Archived SVG is an Acceptance Mark, not the standard wallet identity logo. The official guide distinguishes the two and says the standard logo consists of the Shopee wallet icon plus the “Pay” logotype. Source: https://product.shopeepay.co.id/products/brand-guidelines |
+| Spotify, Netflix, YouTube Premium, Google One | Active only where the product’s own icon is appropriate | These are the only four assets explicitly mapped by `officialBrandLogoResources` in `ui/Theme.kt`. The brand name remains visible next to the mark. |
+
+For every provider without a current, approved, context-appropriate logo, the APK now renders a neutral Material bank/institution icon, not a generated initial or a third-party logo pack. The APK resource folder no longer contains the four held raster images. Do not re-add them to runtime resources until the asset, context, date and use-right status are reviewed.
+
+This is an asset governance decision, not a claim that the four active marks are licensed for every commercial redistribution scenario. Review each brand’s current terms before publishing a public or commercial APK.
