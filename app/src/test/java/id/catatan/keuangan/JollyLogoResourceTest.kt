@@ -3,7 +3,6 @@ package id.catatan.keuangan
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,9 +37,10 @@ class JollyLogoResourceTest {
     @Test
     fun jollyLogo_adalahBitmapRaster_bukanAdaptiveIcon() {
         val ctx = RuntimeEnvironment.getApplication().applicationContext
-        val resId = ctx.resources.getIdentifier("jolly_logo", "drawable", ctx.packageName)
-        assertNotEquals("R.drawable.jolly_logo harus ada", 0, resId)
-        val drawable = ctx.resources.getDrawable(resId, null)
+        // Gunakan resource ID yang dihasilkan saat compile, bukan
+        // getIdentifier(packageName) karena Robolectric dapat memberi test
+        // context package suffix .test walaupun resource app tetap ada.
+        val drawable = ctx.resources.getDrawable(R.drawable.jolly_logo, null)
         assertTrue("jolly_logo harus bitmap raster (PNG)", drawable is BitmapDrawable)
         assertFalse("jolly_logo tidak boleh adaptive icon", drawable is AdaptiveIconDrawable)
     }
