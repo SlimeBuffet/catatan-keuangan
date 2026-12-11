@@ -59,6 +59,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import id.catatan.keuangan.data.AppRepository
+import id.catatan.keuangan.data.CompleteCategoryTaxonomy
 import id.catatan.keuangan.data.PriceEntry
 import id.catatan.keuangan.data.Transaction
 import id.catatan.keuangan.data.orderedCategoriesForPicker
@@ -471,6 +472,13 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                         val enabled = items.filter { it.enabled }
                         if (enabled.isEmpty()) {
                             vm.showMessage("Tidak ada barang yang dicentang.")
+                            return@Button
+                        }
+                        val unreviewedCount = enabled.count {
+                            it.categoryId == CompleteCategoryTaxonomy.UNCLASSIFIED_ID
+                        }
+                        if (unreviewedCount > 0) {
+                            vm.showMessage("$unreviewedCount barang belum dikenali. Pilih kategori yang benar sebelum menyimpan.")
                             return@Button
                         }
                         val expenseCategoryIds = categories.filter { it.kind == "keluar" }.map { it.id }.toSet()
