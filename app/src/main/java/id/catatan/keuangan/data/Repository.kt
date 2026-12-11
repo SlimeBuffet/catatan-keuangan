@@ -218,6 +218,7 @@ class AppRepository(context: Context) {
      */
     suspend fun addTransaction(t: Transaction, priceEntry: PriceEntry? = null): AddResult {
         if (t.amount <= 0) return AddResult.Error("Jumlah harus lebih dari Rp 0.")
+        if (t.kind != "masuk" && t.kind != "keluar") return AddResult.Error("Jenis transaksi tidak dikenal.")
         val cat = db.categories().byId(t.categoryId)
             ?: return AddResult.Error("Kategori tidak ditemukan.")
         if (cat.kind != t.kind) {
@@ -226,45 +227,109 @@ class AppRepository(context: Context) {
                 else "Kategori ${cat.name} itu untuk Uang Masuk, bukan Uang Keluar. Pilih kategori Uang Keluar."
             )
         }
-        val wallet = db.wallets().byId(t.walletId)
-            ?: return AddResult.Error("Dompet tidak ditemukan.")
-        if (wallet.space != t.space) {
-            return AddResult.Error("Dompet ini bukan dompet ${spaceLabel(t.space)}. Pilih dompet yang sama ruangnya.")
-        }
-        var newId = 0L
+
+        var result: AddResult = AddResult.Error("Transaksi tidak dapat disimpan.")
         db.withTransaction {
-            newId = db.transactions().insert(t)
-            val delta = if (t.kind == "masuk") t.amount else -t.amount
-            db.wallets().adjustBalance(t.walletId, delta)
+            val wallet = db.wallets().byId(t.walletId)
+            if (wallet == null) {
+                result = AddResult.Error("Dompet tidak ditemukan.")
+                return@withTransaction
+            }
+            if (wallet.space != t.space) {
+                result = AddResult.Error("Dompet ini bukan dompet ${spaceLabel(t.space)}. Pilih dompet yang sama ruangnya.")
+                return@withTransaction
+            }
+            if (t.kind == "keluar" && db.wallets().withdrawIfEnough(t.walletId, t.amount) == 0) {
+                result = AddResult.Error("Saldo dompet tidak cukup untuk transaksi ini.")
+                return@withTransaction
+            }
+
+            val newId = db.transactions().insert(t)
+            if (t.kind == "masuk") db.wallets().adjustBalance(t.walletId, t.amount)
             if (priceEntry != null) db.prices().insert(priceEntry.copy(transactionId = newId))
+            result = AddResult.Ok(newId)
         }
-        return AddResult.Ok(newId)
+        return result
     }
 
     /** Edit transaksi: balikkan efek lama, terapkan efek baru, dalam satu transaksi DB. */
     suspend fun updateTransaction(old: Transaction, new: Transaction): AddResult {
+        if (new.id != old.id) return AddResult.Error("ID transaksi tidak boleh berubah saat diedit.")
         if (new.amount <= 0) return AddResult.Error("Jumlah harus lebih dari Rp 0.")
+        if (new.kind != "masuk" && new.kind != "keluar") return AddResult.Error("Jenis transaksi tidak dikenal.")
         val cat = db.categories().byId(new.categoryId)
             ?: return AddResult.Error("Kategori tidak ditemukan.")
         if (cat.kind != new.kind) return AddResult.Error("Kategori ${cat.name} tidak cocok dengan jenis transaksi ini.")
+
+        var result: AddResult = AddResult.Error("Transaksi tidak dapat diperbarui.")
         db.withTransaction {
-            val oldDelta = if (old.kind == "masuk") old.amount else -old.amount
-            db.wallets().adjustBalance(old.walletId, -oldDelta)
-            val newDelta = if (new.kind == "masuk") new.amount else -new.amount
-            db.wallets().adjustBalance(new.walletId, newDelta)
+            val persisted = db.transactions().byId(old.id)
+            if (persisted == null) {
+                result = AddResult.Error("Transaksi lama tidak ditemukan. Muat ulang daftar transaksi.")
+                return@withTransaction
+            }
+            if (db.bills().paymentByTransactionId(persisted.id) != null ||
+                db.debts().paymentByTransactionId(persisted.id) != null
+            ) {
+                result = AddResult.Error("Transaksi ini adalah pembayaran tagihan/utang. Ubah dari menu pembayaran agar catatan tetap sinkron.")
+                return@withTransaction
+            }
+
+            val previousWallet = db.wallets().byId(persisted.walletId)
+            if (previousWallet == null) {
+                result = AddResult.Error("Dompet transaksi lama tidak ditemukan.")
+                return@withTransaction
+            }
+            val nextWallet = db.wallets().byId(new.walletId)
+            if (nextWallet == null) {
+                result = AddResult.Error("Dompet baru tidak ditemukan.")
+                return@withTransaction
+            }
+            if (nextWallet.space != new.space) {
+                result = AddResult.Error("Dompet baru tidak sesuai dengan ruang transaksi.")
+                return@withTransaction
+            }
+
+            val previousDelta = if (persisted.kind == "masuk") persisted.amount else -persisted.amount
+            db.wallets().adjustBalance(persisted.walletId, -previousDelta)
+
+            if (new.kind == "keluar") {
+                if (db.wallets().withdrawIfEnough(new.walletId, new.amount) == 0) {
+                    db.wallets().adjustBalance(persisted.walletId, previousDelta)
+                    result = AddResult.Error("Saldo dompet tidak cukup setelah perubahan transaksi.")
+                    return@withTransaction
+                }
+            } else {
+                db.wallets().adjustBalance(new.walletId, new.amount)
+            }
             db.transactions().update(new)
+            result = AddResult.Ok(new.id)
         }
-        return AddResult.Ok(new.id)
+        return result
     }
 
-    /** Hapus transaksi: balikkan efek saldo, lalu hapus. */
-    suspend fun deleteTransaction(id: Long) {
-        val t = db.transactions().byId(id) ?: return
-        db.withTransaction {
-            val delta = if (t.kind == "masuk") t.amount else -t.amount
-            db.wallets().adjustBalance(t.walletId, -delta)
-            db.transactions().deleteById(id)
+    /** Hapus transaksi dan pulihkan seluruh catatan turunan yang terhubung. */
+    private suspend fun deleteTransactionInTransaction(id: Long) {
+        val transaction = db.transactions().byId(id) ?: return
+
+        db.bills().paymentByTransactionId(id)?.let { payment ->
+            db.bills().unmarkPaid(payment.billId, payment.month)
         }
+        db.debts().paymentByTransactionId(id)?.let { payment ->
+            db.debts().byId(payment.debtId)?.let { debt ->
+                db.debts().update(debt.copy(paidAmount = (debt.paidAmount - payment.amount).coerceAtLeast(0L)))
+            }
+            db.debts().deletePaymentById(payment.id)
+        }
+        db.prices().deleteByTransactionId(id)
+
+        val delta = if (transaction.kind == "masuk") transaction.amount else -transaction.amount
+        db.wallets().adjustBalance(transaction.walletId, -delta)
+        db.transactions().deleteById(id)
+    }
+
+    suspend fun deleteTransaction(id: Long) {
+        db.withTransaction { deleteTransactionInTransaction(id) }
     }
 
     /** Duplikat transaksi (Catat Lagi Seperti Ini) — tanggal hari ini, pencatat sama. */
@@ -278,23 +343,36 @@ class AppRepository(context: Context) {
     /** Transfer antar dompet: kurangi asal + tambah tujuan + catat. Bukan Masuk/Keluar. */
     suspend fun addTransfer(t: Transfer): AddResult {
         if (t.amount <= 0) return AddResult.Error("Jumlah harus lebih dari Rp 0.")
-        val from = db.wallets().byId(t.fromWalletId)
-            ?: return AddResult.Error("Dompet asal tidak ditemukan.")
-        val to = db.wallets().byId(t.toWalletId)
-            ?: return AddResult.Error("Dompet tujuan tidak ditemukan.")
-        if (from.id == to.id) return AddResult.Error("Dompet asal dan tujuan tidak boleh sama.")
-        if (from.space != to.space) {
-            return AddResult.Error("Pindah uang tidak bisa antar ruang yang berbeda (${spaceLabel(from.space)} ke ${spaceLabel(to.space)}).")
-        }
-        if (t.space != from.space) {
-            return AddResult.Error("Transfer ini harus dicatat di ${spaceLabel(from.space)}.")
-        }
+        if (t.fromWalletId == t.toWalletId) return AddResult.Error("Dompet asal dan tujuan tidak boleh sama.")
+        var result: AddResult = AddResult.Error("Transfer tidak dapat disimpan.")
         db.withTransaction {
-            db.wallets().adjustBalance(from.id, -t.amount)
+            val from = db.wallets().byId(t.fromWalletId)
+            val to = db.wallets().byId(t.toWalletId)
+            if (from == null) {
+                result = AddResult.Error("Dompet asal tidak ditemukan.")
+                return@withTransaction
+            }
+            if (to == null) {
+                result = AddResult.Error("Dompet tujuan tidak ditemukan.")
+                return@withTransaction
+            }
+            if (from.space != to.space) {
+                result = AddResult.Error("Pindah uang tidak bisa antar ruang yang berbeda (${spaceLabel(from.space)} ke ${spaceLabel(to.space)}).")
+                return@withTransaction
+            }
+            if (t.space != from.space) {
+                result = AddResult.Error("Transfer ini harus dicatat di ${spaceLabel(from.space)}.")
+                return@withTransaction
+            }
+            if (db.wallets().withdrawIfEnough(from.id, t.amount) == 0) {
+                result = AddResult.Error("Saldo dompet asal tidak cukup untuk transfer ini.")
+                return@withTransaction
+            }
             db.wallets().adjustBalance(to.id, t.amount)
             db.transfers().insert(t)
+            result = AddResult.Ok(0)
         }
-        return AddResult.Ok(0)
+        return result
     }
 
     // ---- Dompet ----
@@ -364,47 +442,108 @@ class AppRepository(context: Context) {
 
     /** Bayar tagihan: catat transaksi Keluar dari dompet + tandai lunas bulan ini. */
     suspend fun payBill(bill: Bill, walletId: Long, enteredBy: String, month: String): AddResult {
-        val wallet = db.wallets().byId(walletId)
-            ?: return AddResult.Error("Dompet tidak ditemukan.")
-        if (bill.space != "bersama" && wallet.space != bill.space) {
-            return AddResult.Error("Tagihan ini milik ${spaceLabel(bill.space)}, tidak bisa dibayar dari dompet ${spaceLabel(wallet.space)}.")
-        }
-        val catId = bill.categoryId ?: 5L // Tagihan
-        val result = addTransaction(
-            Transaction(
-                kind = "keluar", amount = bill.amount, date = todayIso(),
-                categoryId = catId, walletId = walletId, note = "Bayar ${bill.name}",
-                enteredBy = enteredBy, space = wallet.space
+        if (month.length != 7) return AddResult.Error("Bulan pembayaran tidak valid.")
+        var result: AddResult = AddResult.Error("Pembayaran tagihan tidak dapat disimpan.")
+        db.withTransaction {
+            val currentBill = db.bills().byId(bill.id)
+            if (currentBill == null) {
+                result = AddResult.Error("Tagihan tidak ditemukan.")
+                return@withTransaction
+            }
+            if (!currentBill.active) {
+                result = AddResult.Error("Tagihan ini sudah tidak aktif.")
+                return@withTransaction
+            }
+            if (currentBill.amount <= 0) {
+                result = AddResult.Error("Jumlah tagihan harus lebih dari Rp 0.")
+                return@withTransaction
+            }
+            if (db.bills().paymentByMonth(currentBill.id, month) != null) {
+                result = AddResult.Error("Tagihan ini sudah ditandai lunas untuk bulan tersebut.")
+                return@withTransaction
+            }
+            val wallet = db.wallets().byId(walletId)
+            if (wallet == null) {
+                result = AddResult.Error("Dompet tidak ditemukan.")
+                return@withTransaction
+            }
+            if (currentBill.space != "bersama" && wallet.space != currentBill.space) {
+                result = AddResult.Error("Tagihan ini milik ${spaceLabel(currentBill.space)}, tidak bisa dibayar dari dompet ${spaceLabel(wallet.space)}.")
+                return@withTransaction
+            }
+            val categoryId = currentBill.categoryId ?: 5L
+            val category = db.categories().byId(categoryId)
+            if (category == null || category.kind != "keluar") {
+                result = AddResult.Error("Kategori pengeluaran tagihan tidak ditemukan atau tidak valid.")
+                return@withTransaction
+            }
+            if (db.wallets().withdrawIfEnough(walletId, currentBill.amount) == 0) {
+                result = AddResult.Error("Saldo dompet tidak cukup untuk membayar tagihan ini.")
+                return@withTransaction
+            }
+
+            val transactionId = db.transactions().insert(
+                Transaction(
+                    kind = "keluar", amount = currentBill.amount, date = todayIso(),
+                    categoryId = categoryId, walletId = walletId, note = "Bayar ${currentBill.name}",
+                    enteredBy = enteredBy, space = wallet.space
+                )
             )
-        )
-        if (result is AddResult.Ok) {
-            db.bills().markPaid(BillPayment(billId = bill.id, month = month, transactionId = result.id))
+            db.bills().markPaid(BillPayment(billId = currentBill.id, month = month, transactionId = transactionId))
+            result = AddResult.Ok(transactionId)
         }
         return result
     }
 
-    suspend fun unpayBill(billId: Long, month: String) = db.bills().unmarkPaid(billId, month)
+    suspend fun unpayBill(billId: Long, month: String) {
+        db.withTransaction {
+            val payment = db.bills().paymentByMonth(billId, month) ?: return@withTransaction
+            payment.transactionId?.let { deleteTransactionInTransaction(it) }
+            db.bills().unmarkPaid(billId, month)
+        }
+    }
     suspend fun billPaymentsForMonth(month: String): List<BillPayment> = db.bills().paymentsForMonth(month)
 
     // ---- Cita-cita ----
     suspend fun addWish(w: Wish): Long = db.wishes().insert(w)
     suspend fun updateWish(w: Wish) = db.wishes().update(w)
-    suspend fun deleteWish(id: Long) = db.wishes().deleteById(id)
-    suspend fun savedForWish(wishId: Long): Long = db.wishes().savedFor(wishId)
+    /** Hapus target dan riwayat setoran; saldo dompet tidak berubah. */
+    suspend fun deleteWish(id: Long) {
+        db.withTransaction {
+            db.wishes().deleteDepositsForWish(id)
+            db.wishes().deleteById(id)
+        }
+    }    suspend fun savedForWish(wishId: Long): Long = db.wishes().savedFor(wishId)
 
     /** Setor ke cita-cita: kurangi dompet + tambah simpanan. Bukan Keluar. */
     suspend fun depositToWish(wishId: Long, walletId: Long, amount: Long): AddResult {
         if (amount <= 0) return AddResult.Error("Jumlah setor harus lebih dari Rp 0.")
-        val wish = db.wishes().byId(wishId) ?: return AddResult.Error("Cita-cita tidak ditemukan.")
-        val wallet = db.wallets().byId(walletId) ?: return AddResult.Error("Dompet tidak ditemukan.")
-        if (wallet.space != wish.space) {
-            return AddResult.Error("Dompet ini bukan dompet ${spaceLabel(wish.space)}.")
-        }
+        var result: AddResult = AddResult.Error("Setoran tidak dapat disimpan.")
         db.withTransaction {
-            db.wallets().adjustBalance(walletId, -amount)
-            db.wishes().insertDeposit(WishDeposit(wishId = wishId, walletId = walletId, amount = amount, date = todayIso()))
+            val wish = db.wishes().byId(wishId)
+            if (wish == null) {
+                result = AddResult.Error("Cita-cita tidak ditemukan.")
+                return@withTransaction
+            }
+            val wallet = db.wallets().byId(walletId)
+            if (wallet == null) {
+                result = AddResult.Error("Dompet tidak ditemukan.")
+                return@withTransaction
+            }
+            if (wallet.space != wish.space) {
+                result = AddResult.Error("Dompet ini bukan dompet ${spaceLabel(wish.space)}.")
+                return@withTransaction
+            }
+            if (db.wallets().withdrawIfEnough(walletId, amount) == 0) {
+                result = AddResult.Error("Saldo dompet tidak cukup untuk setoran ini.")
+                return@withTransaction
+            }
+            db.wishes().insertDeposit(
+                WishDeposit(wishId = wishId, walletId = walletId, amount = amount, date = todayIso())
+            )
+            result = AddResult.Ok(0)
         }
-        return AddResult.Ok(0)
+        return result
     }
 
     // ---- Utang ----
@@ -415,28 +554,65 @@ class AppRepository(context: Context) {
     /** Catat pembayaran utang; bila dari dompet, dicatat juga sebagai transaksi Keluar. */
     suspend fun payDebt(debtId: Long, amount: Long, walletId: Long?, enteredBy: String, space: String): AddResult {
         if (amount <= 0) return AddResult.Error("Jumlah harus lebih dari Rp 0.")
-        val debt = db.debts().byId(debtId) ?: return AddResult.Error("Utang tidak ditemukan.")
-        var txId: Long? = null
-        if (walletId != null) {
-            val wallet = db.wallets().byId(walletId) ?: return AddResult.Error("Dompet tidak ditemukan.")
-            if (wallet.space != debt.space) {
-                return AddResult.Error("Utang ini milik ${spaceLabel(debt.space)}, tidak bisa dibayar dari dompet ${spaceLabel(wallet.space)}.")
-            }
-            val kind = if (debt.kind == "utang") "keluar" else "masuk"
-            val catId = if (debt.kind == "utang") 10L else 15L // Lainnya
-            val r = addTransaction(
-                Transaction(kind = kind, amount = amount, date = todayIso(), categoryId = catId,
-                    walletId = walletId, note = "Bayar ${debt.kind} ke ${debt.personName}",
-                    enteredBy = enteredBy, space = space)
-            )
-            if (r is AddResult.Error) return r
-            txId = (r as AddResult.Ok).id
-        }
+        var result: AddResult = AddResult.Error("Pembayaran utang/piutang tidak dapat disimpan.")
         db.withTransaction {
-            db.debts().insertPayment(DebtPayment(debtId = debtId, amount = amount, date = todayIso(), transactionId = txId))
+            val debt = db.debts().byId(debtId)
+            if (debt == null) {
+                result = AddResult.Error("Utang tidak ditemukan.")
+                return@withTransaction
+            }
+            if (space != debt.space) {
+                result = AddResult.Error("Pembayaran harus dicatat di ruang ${spaceLabel(debt.space)}.")
+                return@withTransaction
+            }
+            if (debt.kind != "utang" && debt.kind != "piutang") {
+                result = AddResult.Error("Jenis utang/piutang tidak dikenal.")
+                return@withTransaction
+            }
+            val remaining = (debt.amount - debt.paidAmount).coerceAtLeast(0L)
+            if (amount > remaining) {
+                result = AddResult.Error("Pembayaran melebihi sisa ${debt.kind}: ${id.catatan.keuangan.util.formatRupiah(remaining)}.")
+                return@withTransaction
+            }
+
+            var transactionId: Long? = null
+            if (walletId != null) {
+                val wallet = db.wallets().byId(walletId)
+                if (wallet == null) {
+                    result = AddResult.Error("Dompet tidak ditemukan.")
+                    return@withTransaction
+                }
+                if (wallet.space != debt.space) {
+                    result = AddResult.Error("Utang ini milik ${spaceLabel(debt.space)}, tidak bisa dibayar dari dompet ${spaceLabel(wallet.space)}.")
+                    return@withTransaction
+                }
+                val kind = if (debt.kind == "utang") "keluar" else "masuk"
+                val categoryId = if (debt.kind == "utang") 10L else 15L
+                val category = db.categories().byId(categoryId)
+                if (category == null || category.kind != kind) {
+                    result = AddResult.Error("Kategori pembayaran utang/piutang tidak tersedia.")
+                    return@withTransaction
+                }
+                if (kind == "keluar" && db.wallets().withdrawIfEnough(walletId, amount) == 0) {
+                    result = AddResult.Error("Saldo dompet tidak cukup untuk membayar utang ini.")
+                    return@withTransaction
+                }
+                transactionId = db.transactions().insert(
+                    Transaction(
+                        kind = kind, amount = amount, date = todayIso(), categoryId = categoryId,
+                        walletId = walletId, note = "Bayar ${debt.kind} ke ${debt.personName}",
+                        enteredBy = enteredBy, space = space
+                    )
+                )
+                if (kind == "masuk") db.wallets().adjustBalance(walletId, amount)
+            }
+            db.debts().insertPayment(
+                DebtPayment(debtId = debtId, amount = amount, date = todayIso(), transactionId = transactionId)
+            )
             db.debts().update(debt.copy(paidAmount = debt.paidAmount + amount))
+            result = AddResult.Ok(transactionId ?: 0L)
         }
-        return AddResult.Ok(0)
+        return result
     }
 
     // ---- Harga (price entries) ----
