@@ -38,7 +38,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,10 +93,10 @@ data class ReviewItem(
 @Composable
 fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
-    val wallets by vm.wallets.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val categories by vm.categories.collectAsState()
-    val me by vm.me.collectAsState()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     var hasCameraPermission by remember {
