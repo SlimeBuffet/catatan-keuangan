@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.sp
 import id.catatan.keuangan.data.AppRepository
 import id.catatan.keuangan.data.Category
 import id.catatan.keuangan.data.CategoryCatalog
-import id.catatan.keuangan.data.orderedCategoriesForPicker
+import id.catatan.keuangan.data.broadCategoriesForPicker
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------------
@@ -260,8 +260,8 @@ fun CategoryManageScreen(vm: AppViewModel) {
     val filtered = if (query.isBlank()) categories else categories.filter {
         it.name.contains(query.trim(), ignoreCase = true)
     }
-    val keluar = orderedCategoriesForPicker(filtered, "keluar")
-    val masuk = orderedCategoriesForPicker(filtered, "masuk")
+    val keluar = broadCategoriesForPicker(filtered, "keluar")
+    val masuk = broadCategoriesForPicker(filtered, "masuk")
 
     LazyColumn(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         item {

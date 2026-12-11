@@ -159,7 +159,7 @@ class SubcategoryTest {
     // ---- Tebakan kategori struk ----
 
     @Test
-    fun guess_motorChildren() {
+    fun guess_vehicleCostsUseOneBroadGroup() {
         assertEquals(23, guessCategoryId("Oli Mesin 10W-40"))
         assertEquals(23, guessCategoryId("Bengkel Motor Jaya"))
         assertEquals(23, guessCategoryId("Servis Rutin"))
@@ -172,8 +172,7 @@ class SubcategoryTest {
 
     @Test
     fun guess_perawatanDiri_notRumahTangga() {
-        // Regresi keluhan Vaseline 2026-12-06: lotion/sampo/sabun mandi
-        // ditebak ke Perawatan Diri (28), bukan Rumah Tangga (6).
+        // Perawatan diri masuk satu kelompok utama; sabun cuci masuk Rumah Tangga.
         assertEquals(28, guessCategoryId("Vaseline Body Lotion 400ml"))
         assertEquals(28, guessCategoryId("Sampo Clear 170ml"))
         assertEquals(28, guessCategoryId("Sabun Mandi Lifebuoy"))
@@ -190,6 +189,7 @@ class SubcategoryTest {
         assertEquals(1, guessCategoryId("Beras 5kg"))
         assertEquals(19, guessCategoryId("Rokok Gudang Garam"))
         assertEquals(-1300, guessCategoryId("Gudang Garam"))
+        assertEquals(1, guessCategoryId("Udang Segar"))
         assertEquals(-1002, guessCategoryId("Udang Segar"))
         assertEquals(-1300, guessCategoryId("Barang Tidak Dikenal Xyz"))
     }

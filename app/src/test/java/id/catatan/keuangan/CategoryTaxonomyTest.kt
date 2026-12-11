@@ -30,6 +30,16 @@ class CategoryTaxonomyTest {
     }
 
     @Test
+    fun additionsAreBroadTopLevelGroups_notProductDetails() {
+        assertTrue(CompleteCategoryTaxonomy.additions.size <= 10)
+        assertTrue(CompleteCategoryTaxonomy.additions.all { it.parentId == null })
+        val labels = CompleteCategoryTaxonomy.additions.map { it.name }
+        assertTrue(labels.contains("Anak & Keluarga"))
+        assertTrue(labels.contains("Perjalanan & Liburan"))
+        assertTrue(labels.none { it.contains("Udang", ignoreCase = true) || it.contains("Rokok Gudang", ignoreCase = true) })
+    }
+
+    @Test
     fun everyParentExistsInSeedOrAdditionalTaxonomy() {
         val allIds = (SeedCategories.all + CompleteCategoryTaxonomy.additions)
             .map { it.id }

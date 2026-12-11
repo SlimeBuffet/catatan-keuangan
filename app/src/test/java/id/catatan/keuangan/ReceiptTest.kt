@@ -115,6 +115,7 @@ class ReceiptTest {
         assertEquals(23, guessCategoryId("PERTALITE"))
         assertEquals(19, guessCategoryId("ROKOK KRETEK"))
         assertEquals(-1300, guessCategoryId("GUDANG GARAM"))
+        assertEquals(1, guessCategoryId("UDANG SEGAR"))
         // "SABUN MANDI" sekarang ditebak ke Perawatan Diri (28), bukan
         // Rumah Tangga — resolusi keluhan Vaseline 2026-12-06. Sabun CUCI
         // tetap Rumah Tangga (6).
