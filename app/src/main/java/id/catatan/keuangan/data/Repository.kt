@@ -36,13 +36,26 @@ class AppRepository(context: Context) {
     val wishesFlow: Flow<List<Wish>> = db.wishes().allFlow()
     val budgetsFlow: Flow<List<Budget>> = db.budgets().allFlow()
 
+    /**
+     * Pastikan kategori lama, kategori bawaan Code 6, dan taksonomi lengkap
+     * tersedia. Semua penyisipan dijalankan atomik dan idempoten; kategori
+     * yang sudah ada (termasuk kategori buatan pengguna) tidak ditimpa.
+     */
     suspend fun ensureSeeded() {
-        val existing = db.categories().all()
-        if (existing.isEmpty()) {
-            db.categories().insertAll(SeedCategories.all)
-            return
+        db.withTransaction {
+            val existing = db.categories().all()
+            if (existing.isEmpty()) {
+                db.categories().insertAll(SeedCategories.all)
+            } else {
+                backfillBuiltins(existing)
+            }
+
+            val current = db.categories().all()
+            val additions = CompleteCategoryTaxonomy.missingFrom(current)
+            if (additions.isNotEmpty()) {
+                db.categories().insertAll(additions)
+            }
         }
-        backfillBuiltins(existing)
     }
 
     /**
