@@ -67,6 +67,8 @@ import id.catatan.keuangan.util.dateDisplay
 import id.catatan.keuangan.util.formatRupiah
 import id.catatan.keuangan.util.formatRupiahTyping
 import id.catatan.keuangan.util.guessCategoryId
+import id.catatan.keuangan.util.guessReceiptDate
+import id.catatan.keuangan.util.guessReceiptTotal
 import id.catatan.keuangan.util.mergeReceiptStripsAll
 import id.catatan.keuangan.util.parseReceiptLine
 import id.catatan.keuangan.util.parseRupiah
@@ -120,6 +122,7 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
     var receiptTotal by remember { mutableStateOf(0L) }
     var storeName by remember { mutableStateOf("") }
     var receiptDate by remember { mutableStateOf(todayIso()) }
+    var receiptDateManuallySelected by remember { mutableStateOf(false) }
     var walletId by remember { mutableStateOf<Long?>(null) }
     var status by remember { mutableStateOf("Ambil foto struk dengan kamera, atau pilih dari galeri. Foto tidak disimpan — hanya baris barang yang dibaca.") }
     var busy by remember { mutableStateOf(false) }
@@ -141,12 +144,11 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                 categoryId = guessCategoryId(it.name).toLong()
             )
         }
-        // Tebak total struk dari baris yang mengandung TOTAL
-        val totalLine = merged.firstOrNull { it.uppercase().contains("TOTAL") }
-        totalLine?.let {
-            val num = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
-                .replace(".", "").replace(",", "")
-            num.toLongOrNull()?.let { t -> if (t > 0) receiptTotal = t }
+        // Gunakan parser total yang sama dengan jalur per foto; jangan
+        // tertukar antara SUBTOTAL, diskon/pajak dan grand total.
+        guessReceiptTotal(merged)?.let { receiptTotal = it }
+        if (!receiptDateManuallySelected) {
+            guessReceiptDate(merged)?.let { receiptDate = it }
         }
         // Tebak nama toko: baris pertama yang panjang
         if (storeName.isBlank()) {
@@ -646,6 +648,8 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                 Button(
                     onClick = {
                         items = emptyList(); strips = emptyList(); receiptTotal = 0L; ocrFailed = false
+                        receiptDate = todayIso(); receiptDateManuallySelected = false
+                        storeName = ""
                         status = "Ambil foto struk dengan kamera, atau pilih dari galeri."
                         showResetConfirm = false
                     },
@@ -671,6 +675,7 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
                         receiptDate = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+                        receiptDateManuallySelected = true
                     }
                     showDatePicker = false
                 }) { Text("Pilih") }
@@ -769,15 +774,7 @@ private suspend fun processBitmap(
             val lines = result.textBlocks.flatMap { it.lines }.map { it.text }
             onLines(lines)
 
-            val totalLine = lines.firstOrNull {
-                val normalized = it.uppercase()
-                normalized.contains("TOTAL") && !normalized.contains("SUBTOTAL")
-            }
-            totalLine?.let {
-                val num = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
-                    .replace(".", "").replace(",", "")
-                num.toLongOrNull()?.takeIf { total -> total > 0 }?.let(onTotal)
-            }
+            guessReceiptTotal(lines)?.let(onTotal)
         } catch (_: Exception) {
             onLines(emptyList())
         } finally {
