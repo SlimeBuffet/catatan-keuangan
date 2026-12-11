@@ -95,6 +95,12 @@ android {
         }
     }
 
+    testOptions {
+        // Robolectric needs the merged app manifest and compiled Android
+        // resources on the local unit-test runtime classpath.
+        unitTests.isIncludeAndroidResources = true
+    }
+
     // Lint (code 6): lint-gradle 32.5.3 SUDAH ada di repo Maven lokal
     // (diunduh via fetch-deps.py 2026-12-07) dan `lintDebug` jalan —
     // hasil: 1 error (false positive MissingClass InitializationProvider,
@@ -208,6 +214,10 @@ tasks.withType<Test>().configureEach {
     forkEvery = 1
     testLogging {
         events("passed", "failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showExceptions = true
+        showCauses = true
+        showStackTraces = true
         showStandardStreams = false
     }
 }

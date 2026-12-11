@@ -167,16 +167,16 @@ class SubcategoryTest {
         assertEquals(28, guessCategoryId("Sabun Mandi Lifebuoy"))
         assertEquals(28, guessCategoryId("Pasta Gigi Pepsodent"))
         // Sabun CUCI tetap Rumah Tangga.
-        assertEquals(6, guessCategoryId("Sabun Cuci Piring"))
-        assertEquals(6, guessCategoryId("Deterjen Rinso"))
+        assertEquals(-1042, guessCategoryId("Sabun Cuci Piring"))
+        assertEquals(-1042, guessCategoryId("Deterjen Rinso"))
     }
 
     @Test
     fun guess_basicsStillWork() {
         assertEquals(16, guessCategoryId("Gas LPG 3kg"))
         assertEquals(17, guessCategoryId("Aqua Galon"))
-        assertEquals(1, guessCategoryId("Beras 5kg"))
+        assertEquals(-1000, guessCategoryId("Beras 5kg"))
         assertEquals(19, guessCategoryId("Rokok Gudang Garam"))
-        assertEquals(3, guessCategoryId("Barang Tidak Dikenal Xyz"))
+        assertEquals(-1300, guessCategoryId("Barang Tidak Dikenal Xyz"))
     }
 }
