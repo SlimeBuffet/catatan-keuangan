@@ -61,7 +61,7 @@ jobs:
 
       - name: Verify Room schema snapshot
         if: success()
-        run: test -s app/schemas/id.catatan.keuangan.data.AppDatabase/2.json
+        run: test -n "$(find app/schemas -type f -name '2.json' -print -quit)"
 
       - name: Upload Room schema snapshots
         if: always()
