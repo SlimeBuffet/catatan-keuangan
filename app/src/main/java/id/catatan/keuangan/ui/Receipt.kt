@@ -73,6 +73,7 @@ import id.catatan.keuangan.util.mergeReceiptStripsAll
 import id.catatan.keuangan.util.parseReceiptLine
 import id.catatan.keuangan.util.parseRupiah
 import id.catatan.keuangan.util.receiptTotalDiff
+import id.catatan.keuangan.util.safeReceiptLineSum
 import id.catatan.keuangan.util.todayIso
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -133,6 +134,10 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
     var categorySearch by remember { mutableStateOf("") }
     val categoryOptions = remember(categories) {
         orderedCategoriesForPicker(categories, "keluar")
+    }
+    val enabledItems = remember(items) { items.filter { it.enabled } }
+    val lineSum = remember(items) {
+        safeReceiptLineSum(items.filter { it.enabled }.map { it.qty to it.unitPrice })
     }
 
     fun rebuildItems(allStrips: List<List<String>>) {
@@ -226,7 +231,7 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                     },
                     modifier = Modifier.weight(1f).height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Navy),
-                    enabled = !busy,
+                    enabled = !busy && lineSum != null,
                     shape = ButtonShape
                 ) {
                     if (busy) {
@@ -370,17 +375,23 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                     }
                 }
                 SpacerH(8)
-                val enabledItems = items.filter { it.enabled }
-                val lineSum = enabledItems.sumOf { it.qty.toLong() * it.unitPrice }
-                Text("Jumlah barang: ${formatRupiah(lineSum)}", fontWeight = FontWeight.Bold, fontFamily = appFontFamily())
-                if (receiptTotal > 0) {
-                    val diff = receiptTotalDiff(receiptTotal, lineSum)
+                if (lineSum == null) {
                     Text(
-                        text = "Total di struk: ${formatRupiah(receiptTotal)}" +
-                            if (diff != 0L) " — selisih ${formatRupiah(kotlin.math.abs(diff))} dengan jumlah barang. Periksa lagi barang yang mungkin terlewat." else " — cocok dengan jumlah barang.",
+                        "Total barang terlalu besar atau ada kuantitas/harga yang tidak valid. Periksa nilai setiap item.",
                         fontSize = 13.sp,
-                        color = if (diff != 0L) Merah else Navy
+                        color = MerahTeks
                     )
+                } else {
+                    Text("Jumlah barang: ${formatRupiah(lineSum)}", fontWeight = FontWeight.Bold, fontFamily = appFontFamily())
+                    if (receiptTotal > 0) {
+                        val diff = receiptTotalDiff(receiptTotal, lineSum)
+                        Text(
+                            text = "Total di struk: ${formatRupiah(receiptTotal)}" +
+                                if (diff != 0L) " — selisih ${formatRupiah(kotlin.math.abs(diff))} dengan jumlah barang. Periksa lagi barang yang mungkin terlewat." else " — cocok dengan jumlah barang.",
+                            fontSize = 13.sp,
+                            color = if (diff != 0L) Merah else Navy
+                        )
+                    }
                 }
                 SpacerH(8)
             }
