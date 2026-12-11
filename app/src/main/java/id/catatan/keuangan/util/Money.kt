@@ -407,10 +407,10 @@ fun guessCategoryId(itemName: String): Int {
 fun receiptTotalDiff(receiptTotal: Long, lineSum: Long): Long = receiptTotal - lineSum
  
 private val RECEIPT_TOTAL_LABEL = Regex(
-    """\\b(?:GRAND\\s*TOTAL|TOTAL(?:\\s+(?:BAYAR|BELANJA|TAGIHAN))?|JUMLAH(?:\\s+BAYAR)?)\\b""",
+    """\b(?:GRAND\s*TOTAL|TOTAL(?:\s+(?:BAYAR|BELANJA|TAGIHAN))?|JUMLAH(?:\s+BAYAR)?)\b""",
     RegexOption.IGNORE_CASE
 )
-private val RECEIPT_MONEY_AFTER_LABEL = Regex("""(?:RP\\s*)?([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
+private val RECEIPT_MONEY_AFTER_LABEL = Regex("""(?:RP\s*)?([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
 
 /**
  * Ambil grand total dari satu baris OCR. Baris subtotal, total pajak,
@@ -419,8 +419,8 @@ private val RECEIPT_MONEY_AFTER_LABEL = Regex("""(?:RP\\s*)?([0-9][0-9.,]*)""", 
 fun parseReceiptTotalLine(rawLine: String): Long? {
     val upper = rawLine.uppercase()
     if (
-        Regex("""\\bSUB\\s*TOTAL\\b""").containsMatchIn(upper) ||
-        Regex("""\\bTOTAL\\s+(?:ITEM|DISKON|PPN|PAJAK|SEBELUM)\\b""").containsMatchIn(upper)
+        Regex("""\bSUB\s*TOTAL\b""").containsMatchIn(upper) ||
+        Regex("""\bTOTAL\s+(?:ITEM|DISKON|PPN|PAJAK|SEBELUM)\b""").containsMatchIn(upper)
     ) return null
 
     val label = RECEIPT_TOTAL_LABEL.find(rawLine) ?: return null
@@ -434,10 +434,10 @@ fun parseReceiptTotalLine(rawLine: String): Long? {
 fun guessReceiptTotal(lines: List<String>): Long? =
     lines.asReversed().firstNotNullOfOrNull(::parseReceiptTotalLine)
 
-private val RECEIPT_ISO_DATE = Regex("""\\b(20\\d{2})[-/.](\\d{1,2})[-/.](\\d{1,2})\\b""")
-private val RECEIPT_DMY_DATE = Regex("""\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](20\\d{2}|\\d{2})\\b""")
+private val RECEIPT_ISO_DATE = Regex("""\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b""")
+private val RECEIPT_DMY_DATE = Regex("""\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2}|\d{2})\b""")
 private val RECEIPT_MONTH_DATE = Regex(
-    """\\b(\\d{1,2})\\s+(jan(?:uari)?|feb(?:ruari)?|mar(?:et)?|apr(?:il)?|mei|jun(?:i)?|jul(?:i)?|agu(?:stus)?|sep(?:tember)?|okt(?:ober)?|nov(?:ember)?|des(?:ember)?)\\s+(20\\d{2}|\\d{2})\\b""",
+    """\b(\d{1,2})\s+(jan(?:uari)?|feb(?:ruari)?|mar(?:et)?|apr(?:il)?|mei|jun(?:i)?|jul(?:i)?|agu(?:stus)?|sep(?:tember)?|okt(?:ober)?|nov(?:ember)?|des(?:ember)?)\s+(20\d{2}|\d{2})\b""",
     RegexOption.IGNORE_CASE
 )
 private val INDONESIAN_MONTHS = mapOf(
