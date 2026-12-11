@@ -257,6 +257,15 @@ private val QTY_FULL_REGEX = Regex("""^(.+?)\s+(\d+)\s*[xX]\s*(\d{1,3}(?:[.,]\d{
 /** Pola "Nx" di ujung nama setelah harga akhir dipotong ("GULA PASIR 2x"). */
 private val QTY_TRAILING_REGEX = Regex("""(\d+)\s*[xX]\s*$""")
 
+private fun safeReceiptLineTotal(quantity: Int, unitPrice: Long): Long? {
+    if (quantity <= 0 || unitPrice <= 0L) return null
+    return try {
+        Math.multiplyExact(quantity.toLong(), unitPrice)
+    } catch (_: ArithmeticException) {
+        null
+    }
+}
+
 /**
  * Tebak satu baris struk menjadi barang. Mengembalikan null bila baris bukan barang
  * (mis. "TOTAL", "TUNAI", "KEMBALI", nama toko, tanggal).
@@ -283,7 +292,8 @@ fun parseReceiptLine(rawLine: String): ParsedReceiptLine? {
         val qty = qtyFull.groupValues[2].toIntOrNull() ?: 1
         val unit = parsePriceText(qtyFull.groupValues[3]) ?: return null
         if (cleanName.length < 2 || qty <= 0 || unit <= 0) return null
-        return ParsedReceiptLine(cleanName, qty, unit, qty.toLong() * unit)
+        val lineTotal = safeReceiptLineTotal(qty, unit) ?: return null
+        return ParsedReceiptLine(cleanName, qty, unit, lineTotal)
     }
     val m = LINE_PRICE_REGEX.find(line) ?: return null
     val namePart = m.groupValues[1].trim()
@@ -298,7 +308,8 @@ fun parseReceiptLine(rawLine: String): ParsedReceiptLine? {
         val qty = trailingQty.groupValues[1].toIntOrNull() ?: 1
         val cleanName = namePart.replace(QTY_TRAILING_REGEX, "").trim().trim('-', ':', '.')
         if (cleanName.length >= 2 && qty > 0) {
-            return ParsedReceiptLine(cleanName, qty, lineTotal, qty.toLong() * lineTotal)
+            val total = safeReceiptLineTotal(qty, lineTotal) ?: return null
+            return ParsedReceiptLine(cleanName, qty, lineTotal, total)
         }
     }
     val qtyMatch = QTY_REGEX.find(namePart)
@@ -307,7 +318,10 @@ fun parseReceiptLine(rawLine: String): ParsedReceiptLine? {
         val unit = parsePriceText(qtyMatch.groupValues[2]) ?: lineTotal
         val cleanName = namePart.replace(QTY_REGEX, "").trim().trim('-', ':', '.')
         if (cleanName.length < 2) null
-        else ParsedReceiptLine(cleanName, qty, unit, lineTotal)
+        else {
+            val total = safeReceiptLineTotal(qty, unit) ?: return null
+            ParsedReceiptLine(cleanName, qty, unit, total)
+        }
     } else {
         ParsedReceiptLine(namePart, 1, lineTotal, lineTotal)
     }
