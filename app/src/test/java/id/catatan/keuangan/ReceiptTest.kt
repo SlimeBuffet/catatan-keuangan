@@ -1,0 +1,92 @@
+package id.catatan.keuangan
+
+import id.catatan.keuangan.util.guessCategoryId
+import id.catatan.keuangan.util.mergeReceiptStrips
+import id.catatan.keuangan.util.mergeReceiptStripsAll
+import id.catatan.keuangan.util.parseReceiptLine
+import id.catatan.keuangan.util.receiptTotalDiff
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ReceiptTest {
+
+    @Test
+    fun mergeStrips_removesOverlapDuplicate() {
+        val a = listOf("TOKO MAJU", "BERAS 5KG 52.000", "GULA 1KG 17.500", "MINYAK 1L 38.000")
+        val b = listOf("GULA 1KG 17.500", "MINYAK 1L 38.000", "TELUR 1KG 28.000", "TOTAL 135.500")
+        val merged = mergeReceiptStrips(a, b)
+        assertEquals(
+            listOf("TOKO MAJU", "BERAS 5KG 52.000", "GULA 1KG 17.500", "MINYAK 1L 38.000", "TELUR 1KG 28.000", "TOTAL 135.500"),
+            merged
+        )
+    }
+
+    @Test
+    fun mergeStrips_noOverlapJustConcatenates() {
+        val a = listOf("BERAS 52.000")
+        val b = listOf("GULA 17.500")
+        assertEquals(listOf("BERAS 52.000", "GULA 17.500"), mergeReceiptStrips(a, b))
+    }
+
+    @Test
+    fun mergeStripsAll_threeStrips() {
+        val strips = listOf(
+            listOf("A 10.000", "B 20.000", "C 30.000"),
+            listOf("B 20.000", "C 30.000", "D 40.000"),
+            listOf("D 40.000", "E 50.000")
+        )
+        assertEquals(
+            listOf("A 10.000", "B 20.000", "C 30.000", "D 40.000", "E 50.000"),
+            mergeReceiptStripsAll(strips)
+        )
+    }
+
+    @Test
+    fun parseReceiptLine_simple() {
+        val line = parseReceiptLine("BERAS 5KG 52.000")
+        assertEquals("BERAS 5KG", line?.name)
+        assertEquals(1, line?.quantity)
+        assertEquals(52000L, line?.unitPrice)
+        assertEquals(52000L, line?.lineTotal)
+    }
+
+    @Test
+    fun parseReceiptLine_withQuantity() {
+        val line = parseReceiptLine("GULA PASIR 2x 17.500")
+        assertEquals("GULA PASIR", line?.name)
+        assertEquals(2, line?.quantity)
+        assertEquals(17500L, line?.unitPrice)
+        assertEquals(35000L, line?.lineTotal)
+    }
+
+    @Test
+    fun parseReceiptLine_skipsNonItems() {
+        assertNull(parseReceiptLine("TOTAL 135.500"))
+        assertNull(parseReceiptLine("TUNAI 150.000"))
+        assertNull(parseReceiptLine("KEMBALI 14.500"))
+        assertNull(parseReceiptLine("TERIMA KASIH"))
+        assertNull(parseReceiptLine("TOKO MAJU JAYA"))
+    }
+
+    @Test
+    fun guessCategory_basics() {
+        assertEquals(16, guessCategoryId("GAS LPG 3KG"))
+        assertEquals(17, guessCategoryId("AQUA GALON"))
+        assertEquals(1, guessCategoryId("BERAS 5KG"))
+        assertEquals(2, guessCategoryId("PERTALITE"))
+        assertEquals(19, guessCategoryId("ROKOK KRETEK"))
+        // "SABUN MANDI" sekarang ditebak ke Perawatan Diri (28), bukan
+        // Rumah Tangga — resolusi keluhan Vaseline 2026-12-06. Sabun CUCI
+        // tetap Rumah Tangga (6).
+        assertEquals(28, guessCategoryId("SABUN MANDI"))
+        assertEquals(6, guessCategoryId("SABUN CUCI PIRING"))
+    }
+
+    @Test
+    fun receiptTotalDiff() {
+        assertEquals(0L, receiptTotalDiff(135500, 135500))
+        assertEquals(5000L, receiptTotalDiff(140500, 135500))
+        assertEquals(-2000L, receiptTotalDiff(133500, 135500))
+    }
+}
