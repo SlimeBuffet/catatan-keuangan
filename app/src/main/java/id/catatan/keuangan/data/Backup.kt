@@ -134,6 +134,16 @@ data class DebtDto(
 )
 
 @Serializable
+data class DebtPaymentDto(
+    val id: Long = 0,
+    val debtId: Long,
+    val amount: Long,
+    val date: String,
+    val transactionId: Long? = null,
+    val createdAt: Long = 0L
+)
+
+@Serializable
 data class BillDto(
     val id: Long = 0,
     val name: String,
@@ -192,6 +202,7 @@ data class BackupDto(
     val wishes: List<WishDto> = emptyList(),
     val deposits: List<DepositDto> = emptyList(),
     val debts: List<DebtDto> = emptyList(),
+    val debtPayments: List<DebtPaymentDto> = emptyList(),
     val bills: List<BillDto> = emptyList(),
     val billPayments: List<BillPaymentDto> = emptyList(),
     val priceEntries: List<PriceEntryDto> = emptyList()
@@ -214,13 +225,13 @@ object BackupCodec {
         prettyPrint = true
     }
 
-    /** Validasi mentah SEBELUM data disentuh: version 1/2/3 + kunci wajib. */
+    /** Validasi mentah SEBELUM data disentuh: version 1/2/3/4 + kunci wajib. */
     fun validateRaw(text: String): Result<BackupSummary> {
         return try {
             val root = json.parseToJsonElement(text).jsonObject
             val version = root["version"]?.jsonPrimitive?.intOrNull
                 ?: return Result.failure(IllegalArgumentException("File ini bukan cadangan Catatan Keuangan (tidak ada nomor versi)."))
-            if (version !in 1..3) {
+            if (version !in 1..4) {
                 return Result.failure(IllegalArgumentException("Versi cadangan $version tidak dikenali. File ini bukan cadangan Catatan Keuangan."))
             }
             for (key in listOf("transactions", "wallets", "categories")) {
@@ -287,6 +298,7 @@ object BackupCodec {
             checkArray("deposits", "amount", "setoran cita-cita")?.let { return fail(it) }
             checkArray("debts", "amount", "jumlah utang/piutang")?.let { return fail(it) }
             checkArray("debts", "paidAmount", "jumlah utang/piutang yang sudah dibayar")?.let { return fail(it) }
+            checkArray("debtPayments", "amount", "pembayaran utang/piutang")?.let { return fail(it) }
             checkArray("bills", "amount", "jumlah tagihan")?.let { return fail(it) }
             checkArray("priceEntries", "unitPrice", "harga satuan di daftar harga")?.let { return fail(it) }
             for (el in root["priceEntries"]?.jsonArray ?: emptyList()) {
@@ -380,6 +392,9 @@ suspend fun exportBackup(repo: AppRepository): BackupDto {
     val debts = repo.db.debts().all().map {
         DebtDto(it.id, it.kind, it.personName, it.amount, it.paidAmount, it.dueDate, it.note, it.space, it.createdAt)
     }
+    val debtPayments = repo.db.debts().allPayments().map {
+        DebtPaymentDto(it.id, it.debtId, it.amount, it.date, it.transactionId, it.createdAt)
+    }
     val bills = repo.db.bills().all().map {
         BillDto(it.id, it.name, it.amount, it.dueDay, it.space, it.categoryId, it.color, it.icon, it.isSubscription, it.presetKey, it.reminderDays, it.walletId, it.active, it.createdAt)
     }
@@ -390,7 +405,7 @@ suspend fun exportBackup(repo: AppRepository): BackupDto {
         PriceEntryDto(it.id, it.itemKey, it.itemName, it.variant, it.quantity, it.unitPrice, it.date, it.source, it.space, it.enteredBy, it.transactionId, it.createdAt)
     }
     return BackupDto(
-        version = 3,
+        version = 4,
         exportedAt = System.currentTimeMillis(),
         mode = s.mode,
         bersamaActive = s.bersamaActive,
@@ -405,6 +420,7 @@ suspend fun exportBackup(repo: AppRepository): BackupDto {
         wishes = wishDtos,
         deposits = deposits,
         debts = debts,
+        debtPayments = debtPayments,
         bills = bills,
         billPayments = billPayments,
         priceEntries = priceEntries
@@ -451,6 +467,11 @@ suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
         }
         for (d in dto.debts) {
             db.debts().insert(Debt(id = d.id, kind = d.kind, personName = d.personName, amount = d.amount, paidAmount = d.paidAmount, dueDate = d.dueDate, note = d.note, space = d.space, createdAt = d.createdAt))
+        }
+        for (p in dto.debtPayments) {
+            db.debts().insertPayment(
+                DebtPayment(id = p.id, debtId = p.debtId, amount = p.amount, date = p.date, transactionId = p.transactionId, createdAt = p.createdAt)
+            )
         }
         for (b in dto.bills) {
             db.bills().insert(Bill(id = b.id, name = b.name, amount = b.amount, dueDay = b.dueDay, space = b.space, categoryId = b.categoryId, color = b.color, icon = b.icon, isSubscription = b.isSubscription, presetKey = b.presetKey, reminderDays = b.reminderDays, walletId = b.walletId, active = b.active, createdAt = b.createdAt))
