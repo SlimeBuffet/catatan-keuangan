@@ -508,9 +508,18 @@ class AppRepository(context: Context) {
     // ---- Cita-cita ----
     suspend fun addWish(w: Wish): Long = db.wishes().insert(w)
     suspend fun updateWish(w: Wish) = db.wishes().update(w)
-    /** Hapus target dan riwayat setoran; saldo dompet tidak berubah. */
+    /**
+     * Hapus target dan kembalikan seluruh setoran ke dompet asal.
+     * Pengembalian dan penghapusan catatan berjalan atomik agar saldo tidak hilang.
+     */
     suspend fun deleteWish(id: Long) {
         db.withTransaction {
+            val deposits = db.wishes().depositsForWish(id)
+            for (deposit in deposits) {
+                val wallet = db.wallets().byId(deposit.walletId)
+                    ?: throw IllegalStateException("Dompet asal setoran tidak ditemukan; target tidak dihapus agar dana tidak hilang.")
+                db.wallets().adjustBalance(wallet.id, deposit.amount)
+            }
             db.wishes().deleteDepositsForWish(id)
             db.wishes().deleteById(id)
         }
@@ -550,7 +559,13 @@ class AppRepository(context: Context) {
     // ---- Utang ----
     suspend fun addDebt(d: Debt): Long = db.debts().insert(d)
     suspend fun updateDebt(d: Debt) = db.debts().update(d)
-    suspend fun deleteDebt(id: Long) = db.debts().deleteById(id)
+    /** Menghapus catatan utang dan histori pembayaran terpisah; transaksi kas tetap disimpan. */
+    suspend fun deleteDebt(id: Long) {
+        db.withTransaction {
+            db.debts().deletePaymentsForDebt(id)
+            db.debts().deleteById(id)
+        }
+    }
 
     /** Catat pembayaran utang; bila dari dompet, dicatat juga sebagai transaksi Keluar. */
     suspend fun payDebt(debtId: Long, amount: Long, walletId: Long?, enteredBy: String, space: String): AddResult {
