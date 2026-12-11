@@ -405,3 +405,90 @@ fun guessCategoryId(itemName: String): Int {
 
 /** Selisih total struk vs jumlah baris: positif = struk lebih besar dari baris. */
 fun receiptTotalDiff(receiptTotal: Long, lineSum: Long): Long = receiptTotal - lineSum
+ 
+private val RECEIPT_TOTAL_LABEL = Regex(
+    """\\b(?:GRAND\\s*TOTAL|TOTAL(?:\\s+(?:BAYAR|BELANJA|TAGIHAN))?|JUMLAH(?:\\s+BAYAR)?)\\b""",
+    RegexOption.IGNORE_CASE
+)
+private val RECEIPT_MONEY_AFTER_LABEL = Regex("""(?:RP\\s*)?([0-9][0-9.,]*)""", RegexOption.IGNORE_CASE)
+
+/**
+ * Ambil grand total dari satu baris OCR. Baris subtotal, total pajak,
+ * total diskon dan total barang sengaja tidak dipakai sebagai grand total.
+ */
+fun parseReceiptTotalLine(rawLine: String): Long? {
+    val upper = rawLine.uppercase()
+    if (
+        Regex("""\\bSUB\\s*TOTAL\\b""").containsMatchIn(upper) ||
+        Regex("""\\bTOTAL\\s+(?:ITEM|DISKON|PPN|PAJAK|SEBELUM)\\b""").containsMatchIn(upper)
+    ) return null
+
+    val label = RECEIPT_TOTAL_LABEL.find(rawLine) ?: return null
+    val remaining = rawLine.substring(label.range.last + 1)
+    val numeric = RECEIPT_MONEY_AFTER_LABEL.findAll(remaining).lastOrNull()
+        ?.groupValues?.getOrNull(1) ?: return null
+    return parsePriceText(numeric)?.takeIf { it > 0L }
+}
+
+/** Ambil baris grand total terakhir agar subtotal atau total item awal tidak menang. */
+fun guessReceiptTotal(lines: List<String>): Long? =
+    lines.asReversed().firstNotNullOfOrNull(::parseReceiptTotalLine)
+
+private val RECEIPT_ISO_DATE = Regex("""\\b(20\\d{2})[-/.](\\d{1,2})[-/.](\\d{1,2})\\b""")
+private val RECEIPT_DMY_DATE = Regex("""\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](20\\d{2}|\\d{2})\\b""")
+private val RECEIPT_MONTH_DATE = Regex(
+    """\\b(\\d{1,2})\\s+(jan(?:uari)?|feb(?:ruari)?|mar(?:et)?|apr(?:il)?|mei|jun(?:i)?|jul(?:i)?|agu(?:stus)?|sep(?:tember)?|okt(?:ober)?|nov(?:ember)?|des(?:ember)?)\\s+(20\\d{2}|\\d{2})\\b""",
+    RegexOption.IGNORE_CASE
+)
+private val INDONESIAN_MONTHS = mapOf(
+    "jan" to 1, "januari" to 1,
+    "feb" to 2, "februari" to 2,
+    "mar" to 3, "maret" to 3,
+    "apr" to 4, "april" to 4,
+    "mei" to 5,
+    "jun" to 6, "juni" to 6,
+    "jul" to 7, "juli" to 7,
+    "agu" to 8, "agustus" to 8,
+    "sep" to 9, "september" to 9,
+    "okt" to 10, "oktober" to 10,
+    "nov" to 11, "november" to 11,
+    "des" to 12, "desember" to 12
+)
+
+private fun validReceiptDate(year: Int, month: Int, day: Int): String? =
+    try {
+        java.time.LocalDate.of(year, month, day).toString()
+    } catch (_: Exception) {
+        null
+    }
+
+/**
+ * Deteksi tanggal struk format Indonesia (DD/MM/YYYY, DD-MM-YY,
+ * YYYY-MM-DD, atau 11 Desember 2026). Hanya saran; pengguna tetap bisa
+ * mengganti tanggal melalui date picker.
+ */
+fun parseReceiptDateText(rawLine: String): String? {
+    RECEIPT_ISO_DATE.find(rawLine)?.let { match ->
+        return validReceiptDate(
+            match.groupValues[1].toInt(),
+            match.groupValues[2].toInt(),
+            match.groupValues[3].toInt()
+        )
+    }
+    RECEIPT_DMY_DATE.find(rawLine)?.let { match ->
+        val rawYear = match.groupValues[3].toInt()
+        val year = if (match.groupValues[3].length == 2) 2000 + rawYear else rawYear
+        return validReceiptDate(year, match.groupValues[2].toInt(), match.groupValues[1].toInt())
+    }
+    RECEIPT_MONTH_DATE.find(rawLine)?.let { match ->
+        val rawYear = match.groupValues[3].toInt()
+        val year = if (match.groupValues[3].length == 2) 2000 + rawYear else rawYear
+        val month = INDONESIAN_MONTHS[match.groupValues[2].lowercase()] ?: return null
+        return validReceiptDate(year, month, match.groupValues[1].toInt())
+    }
+    return null
+}
+
+fun guessReceiptDate(lines: List<String>): String? =
+    lines.firstNotNullOfOrNull(::parseReceiptDateText)
+
