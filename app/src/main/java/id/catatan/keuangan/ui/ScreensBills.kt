@@ -63,7 +63,7 @@ import java.time.LocalDate
 
 @Composable
 fun TagihanScreen(vm: AppViewModel) {
-    val billsOrNull by vm.repo.billsFlow.collectAsState(initial = null)
+    val billsOrNull by vm.repo.billsFlow.collectAsStateWithLifecycle(initialValue = null)
     val bills = billsOrNull ?: emptyList()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val wallets by vm.wallets.collectAsStateWithLifecycle()
@@ -384,7 +384,7 @@ fun BillFormDialog(vm: AppViewModel, onClose: () -> Unit) {
 
 @Composable
 fun CitaCitaScreen(vm: AppViewModel) {
-    val wishesOrNull by vm.repo.wishesFlow.collectAsState(initial = null)
+    val wishesOrNull by vm.repo.wishesFlow.collectAsStateWithLifecycle(initialValue = null)
     val wishes = wishesOrNull ?: emptyList()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val wallets by vm.wallets.collectAsStateWithLifecycle()
@@ -660,7 +660,7 @@ fun CitaCitaScreen(vm: AppViewModel) {
 
 @Composable
 fun UtangScreen(vm: AppViewModel) {
-    val debtsOrNull by vm.repo.debtsFlow.collectAsState(initial = null)
+    val debtsOrNull by vm.repo.debtsFlow.collectAsStateWithLifecycle(initialValue = null)
     val debts = debtsOrNull ?: emptyList()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val wallets by vm.wallets.collectAsStateWithLifecycle()
