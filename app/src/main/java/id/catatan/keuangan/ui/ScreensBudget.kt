@@ -96,7 +96,7 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
         for (b in budgets) {
             if (ownerFilter != "semua" && b.owner != ownerFilter) continue
             spent[b.categoryId] = vm.repo.spentForCategory(b.categoryId, month, spaceFilter)
-            carried[b.categoryId] = vm.repo.carriedInFor(b.categoryId, month, spaceFilter)
+            carried[b.categoryId] = vm.repo.carriedInFor(b.categoryId, month, b.space, b.owner)
             suggest[b.categoryId] = vm.repo.suggestLimit(b.categoryId, month, spaceFilter)
         }
         spentState.value = spent
@@ -313,7 +313,7 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
                 Button(
                     onClick = {
                         deleteTarget = null
-                        scope.launch { vm.repo.removeBudget(cat.id, month) }
+                        scope.launch { vm.repo.removeBudget(budget.id) }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Merah)
                 ) { Text("Hapus") }
