@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.sp
 import id.catatan.keuangan.data.Holidays
 import id.catatan.keuangan.data.Transaction
 import id.catatan.keuangan.util.dateDisplay
-import id.catatan.keuangan.util.daysLeftInMonth
 import id.catatan.keuangan.util.formatRupiah
 import id.catatan.keuangan.util.formatRupiahCompact
 import id.catatan.keuangan.util.monthIso
@@ -80,9 +79,9 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
     val monthTxs = txs.filter { it.date.startsWith(month) }
     val masuk = monthTxs.filter { it.kind == "masuk" }.sumOf { it.amount }
     val keluar = monthTxs.filter { it.kind == "keluar" }.sumOf { it.amount }
-    val sisa = masuk - keluar
-    val daysLeft = daysLeftInMonth()
-    val perHari = if (daysLeft > 0) sisa / daysLeft else sisa
+    val arusKasBersih = masuk - keluar
+    val elapsedDays = LocalDate.now().dayOfMonth.coerceAtLeast(1)
+    val rataRataBersihHarian = arusKasBersih / elapsedDays
     val totalDompet = wallets.sumOf { it.balance }
 
     LazyColumn(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -93,16 +92,16 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                 onSelect = { vm.setActiveSpace(it) }
             )
             Text(
-                text = "Sisa ${monthName(month)}",
+                text = "Arus kas bersih ${monthName(month)}",
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium
             )
             // P1-10: ukuran huruf adaptif — angka besar tidak terpotong.
-            val sisaText = formatRupiah(sisa)
+            val arusKasText = formatRupiah(arusKasBersih)
             Text(
-                text = sisaText,
+                text = arusKasText,
                 style = androidx.compose.material3.MaterialTheme.typography.displayLarge,
                 fontSize = adaptiveMoneyFontSize(sisaText).sp,
-                color = if (sisa < 0) Merah else Navy,
+                color = if (arusKasBersih < 0) Merah else Navy,
                 maxLines = 1
             )
             SpacerH(4)
@@ -111,13 +110,13 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                 fontSize = 14.sp
             )
             Text(
-                text = "Kira-kira ${formatRupiah(perHari)} per hari sampai akhir bulan",
+                text = "Rata-rata bersih ${formatRupiah(rataRataBersihHarian)} per hari sejak awal bulan",
                 fontSize = 14.sp, color = AbuTeks
             )
             // P2-20: sisa minus dijelaskan — bukan sekadar angka merah.
-            if (sisa < 0) {
+            if (arusKasBersih < 0) {
                 Text(
-                    text = "Sisa bulan ini minus — uang bulan ini tidak cukup sampai akhir bulan. Cek Batas Belanja atau kurangi pengeluaran.",
+                    text = "Pengeluaran bulan ini lebih besar daripada pemasukan. Periksa transaksi dan anggaran jika kondisi ini tidak direncanakan.",
                     fontSize = 13.sp, color = Merah
                 )
             }

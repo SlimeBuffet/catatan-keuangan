@@ -29,7 +29,7 @@ These scores indicate estimated alignment based on source evidence only.
 |---|---:|---|---|
 | Visual identity and tokens | 3.5 | Partial pass | Consistent Navy/Slate/Blue foundation, Outfit/Work Sans, contrast helper and token tests; still many inline styles and text literals |
 | Navigation / IA | 2.0 | Needs work | 9 primary drawer destinations plus 3 secondary; no adaptive bottom navigation or rail |
-| Dashboard hierarchy | 3.0 | Partial pass | Clear money-first summary and quick actions; metric definition is ambiguous and widget density is fixed |
+| Dashboard hierarchy | 3.5 | Partial pass | Money-first summary and quick actions; main metric is now explicitly labelled monthly net cash flow, with wallet balance shown separately |
 | Transaction entry | 3.0 | Partial pass | Amount/category/wallet/date flow exists; draft state and direct DAO access remain concerns |
 | Category discovery | 3.5 | Partial pass | Transaction/receipt and budget creation now use broad searchable category selection; device/usability validation remains open |
 | Receipt OCR | 3.0 | Partial pass | Camera/gallery, on-device OCR, up to 8 images and review; no crop/perspective/confidence/durable draft |
@@ -81,6 +81,14 @@ The hierarchy is useful, but the word “Sisa” can be confused with actual cur
 
 **Required change**
 Keep both metrics distinct and label the first as “Arus kas bersih bulan ini” or explicitly explain how it is calculated. Do not silently change historical accounting logic without reconciliation tests.
+
+### 2.2 Home dashboard metric semantics
+
+**File:** `app/src/main/java/id/catatan/keuangan/ui/ScreensHome.kt`
+
+The main Home value is calculated as incoming transactions minus outgoing transactions for the current month. It is now labelled **“Arus kas bersih [bulan]”**, not “Sisa”, and the accompanying daily metric is described as an average from the beginning of the current month. Current wallet balance remains a separate value. This avoids presenting month-to-date net flow as an amount still available to spend through month-end.
+
+This wording change is in source. It still needs comprehension testing with Indonesian users and screenshot/layout verification at compact widths and large font scale.
 
 ### 2.3 Transaction entry and state
 **Files**
@@ -253,7 +261,7 @@ The source patch in the audit commit fixes the missing import, removes contradic
 | UX-001 | P0 | Family roles and access still hardcoded to husband/wife | Generic stable IDs, role/permission tests, Room migration test, old-data preservation |
 | UX-002 | P0 | Database and JSON backups lack app-level encryption | Threat model, key-management review, encrypted export/restore tests |
 | UX-003 | P0 | CI unit test compilation currently failed at baseline | New head Actions green; test report artifact available |
-| UX-004 | P0 | Financial metric “Sisa” can be ambiguous | Approved metric definition, calculation tests, visible explanatory copy |
+| UX-004 | Source fix applied / QA pending | Home main metric renamed to “Arus kas bersih”; daily figure now describes month-to-date average instead of implying a future safe-to-spend forecast | Validate wording comprehension with users and verify wallet balance remains a distinct metric |
 | UX-005 | P1 | Navigation is drawer-first and not adaptive | 3–5 phone destinations, rail/drawer tablet layout, back-stack tests |
 | UX-006 | P1 | Screen composables directly access Room | Repository/use-case boundary and tests for critical reads/writes |
 | UX-007 | P1 | Draft state uses transient remember | Rotation/process death draft tests for transaction and receipt |

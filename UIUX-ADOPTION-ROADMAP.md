@@ -30,7 +30,7 @@
 
 ## Phase 1 — Product navigation and visual standard
 
-**Implementation note (12 Dec 2026):** The budget creation category selector has been changed from a horizontal chip row to a searchable selector using the same broad parent taxonomy as transaction entry. This is a source-level change only; no device screenshot or TalkBack result is claimed.
+**Implementation note (12 Dec 2026):** The budget creation category selector has been changed from a horizontal chip row to a searchable selector using the same broad parent taxonomy as transaction entry. The Home metric has also been relabelled as month-to-date net cash flow and its daily figure clarified as an average from the start of the month. These are source-level changes only; no device screenshot, TalkBack or user-comprehension result is claimed.
 
 **Goal:** same visual language, easier navigation, no redesign churn.
 
