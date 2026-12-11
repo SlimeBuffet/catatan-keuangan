@@ -356,26 +356,26 @@ fun guessCategoryId(itemName: String): Int {
     val n = itemName.lowercase().trim()
     return when {
         // Tagihan & utilitas rumah: dipisah agar tak tercampur dengan belanja.
-        listOf("token listrik", "pln", "tagihan listrik", "listrik bulanan").any { containsWholePhrase(n, it) } -> -1030
-        listOf("pdam", "tagihan air", "air ledeng").any { containsWholePhrase(n, it) } -> -1031
-        listOf("wifi rumah", "internet rumah", "indihome", "biznet", "first media", "myrepublic").any { containsWholePhrase(n, it) } -> -1032
-        listOf("netflix", "spotify", "youtube premium", "disney+", "prime video", "google one", "icloud").any { containsWholePhrase(n, it) } -> -1034
-        listOf("pulsa", "voucher telepon", "isi ulang pulsa").any { containsWholePhrase(n, it) } -> -1100
-        listOf("paket data", "kuota", "top up data").any { containsWholePhrase(n, it) } -> -1101
+        listOf("token listrik", "pln", "tagihan listrik", "listrik bulanan").any { containsWholePhrase(n, it) } -> 5
+        listOf("pdam", "tagihan air", "air ledeng").any { containsWholePhrase(n, it) } -> 5
+        listOf("wifi rumah", "internet rumah", "indihome", "biznet", "first media", "myrepublic").any { containsWholePhrase(n, it) } -> 5
+        listOf("netflix", "spotify", "youtube premium", "disney+", "prime video", "google one", "icloud").any { containsWholePhrase(n, it) } -> 5
+        listOf("pulsa", "voucher telepon", "isi ulang pulsa").any { containsWholePhrase(n, it) } -> 20
+        listOf("paket data", "kuota", "top up data").any { containsWholePhrase(n, it) } -> 20
 
         // Makanan: kelompok khusus mendahului fallback bahan pokok.
-        listOf("pesan antar", "gofood", "grabfood", "shopeefood", "delivery makanan").any { containsWholePhrase(n, it) } -> -1007
-        listOf("restoran", "rumah makan", "warung makan", "makan di luar", "katering").any { containsWholePhrase(n, it) } -> -1006
-        listOf("kopi", "coffee", "cafe", "kafe", "espresso", "latte").any { containsWholePhrase(n, it) } -> -1009
-        listOf("teh botol", "minuman", "jus ", "juice", "soda", "air mineral").any { containsWholePhrase(n, it) } -> -1008
+        listOf("pesan antar", "gofood", "grabfood", "shopeefood", "delivery makanan").any { containsWholePhrase(n, it) } -> 1
+        listOf("restoran", "rumah makan", "warung makan", "makan di luar", "katering").any { containsWholePhrase(n, it) } -> 1
+        listOf("kopi", "coffee", "cafe", "kafe", "espresso", "latte").any { containsWholePhrase(n, it) } -> 1
+        listOf("teh botol", "minuman", "jus ", "juice", "soda", "air mineral").any { containsWholePhrase(n, it) } -> 1
         listOf("wortel", "bayam", "kangkung", "brokoli", "tomat", "kentang", "bawang", "cabai",
-            "cabe", "apel", "jeruk", "pisang", "anggur", "pepaya", "semangka", "buah").any { containsWholePhrase(n, it) } -> -1001
-        listOf("ayam", "daging", "ikan", "udang", "cumi", "sosis", "bakso", "sapi", "kambing").any { containsWholePhrase(n, it) } -> -1002
-        listOf("ketumbar", "merica", "lada", "kunyit", "jahe", "kemiri", "ketumbar", "bumbu").any { containsWholePhrase(n, it) } -> -1003
-        listOf("roti", "bakery", "donat", "kue", "bolu", "pastry").any { containsWholePhrase(n, it) } -> -1004
-        listOf("susu", "yogurt", "keju", "mentega", "butter").any { containsWholePhrase(n, it) } -> -1005
+            "cabe", "apel", "jeruk", "pisang", "anggur", "pepaya", "semangka", "buah").any { containsWholePhrase(n, it) } -> 1
+        listOf("ayam", "daging", "ikan", "udang", "cumi", "sosis", "bakso", "sapi", "kambing").any { containsWholePhrase(n, it) } -> 1
+        listOf("ketumbar", "merica", "lada", "kunyit", "jahe", "kemiri", "ketumbar", "bumbu").any { containsWholePhrase(n, it) } -> 1
+        listOf("roti", "bakery", "donat", "kue", "bolu", "pastry").any { containsWholePhrase(n, it) } -> 1
+        listOf("susu", "yogurt", "keju", "mentega", "butter").any { containsWholePhrase(n, it) } -> 1
         listOf("beras", "gula", "minyak goreng", "telur", "mie", "mi instan", "indomie",
-            "santan", "kecap", "saos", "saus", "snack", "camilan").any { containsWholePhrase(n, it) } -> -1000
+            "santan", "kecap", "saos", "saus", "snack", "camilan").any { containsWholePhrase(n, it) } -> 1
 
         // Kendaraan: minyak/oli harus dibedakan dari bahan pangan.
         listOf("oli", "oil", "pelumas").any { containsWholePhrase(n, it) } -> 24
@@ -387,32 +387,32 @@ fun guessCategoryId(itemName: String): Int {
 
         // Air minum dan kebersihan rumah.
         listOf("aqua", "galon", "air minum", "le minerale", "vit", "club").any { containsWholePhrase(n, it) } -> 17
-        listOf("laundry", "cuci kiloan", "dry clean").any { containsWholePhrase(n, it) } -> -1041
-        listOf("sabun cuci", "deterjen", "pembersih", "tisu", "karbol", "pemutih").any { containsWholePhrase(n, it) } -> -1042
+        listOf("laundry", "cuci kiloan", "dry clean").any { containsWholePhrase(n, it) } -> 6
+        listOf("sabun cuci", "deterjen", "pembersih", "tisu", "karbol", "pemutih").any { containsWholePhrase(n, it) } -> 6
 
         // Perawatan diri dan kesehatan.
         listOf("sampo", "shampo", "lotion", "vaseline", "bedak", "parfum", "pasta gigi",
             "odol", "sikat gigi", "sabun mandi", "sabun cair", "deodoran", "sunscreen",
             "skincare", "serum", "moisturizer", "toner").any { containsWholePhrase(n, it) } -> 28
-        listOf("dokter gigi", "klinik gigi", "tambal gigi", "cabut gigi").any { containsWholePhrase(n, it) } -> -1023
-        listOf("rumah sakit", "rawat inap", "ugd").any { containsWholePhrase(n, it) } -> -1022
-        listOf("bpjs kesehatan", "iuran bpjs").any { containsWholePhrase(n, it) } -> -1027
-        listOf("vitamin", "suplemen").any { containsWholePhrase(n, it) } -> -1026
-        listOf("obat", "apotek", "farmasi").any { containsWholePhrase(n, it) } -> -1021
-        listOf("dokter", "konsultasi medis", "klinik").any { containsWholePhrase(n, it) } -> -1020
+        listOf("dokter gigi", "klinik gigi", "tambal gigi", "cabut gigi").any { containsWholePhrase(n, it) } -> 4
+        listOf("rumah sakit", "rawat inap", "ugd").any { containsWholePhrase(n, it) } -> 4
+        listOf("bpjs kesehatan", "iuran bpjs").any { containsWholePhrase(n, it) } -> 4
+        listOf("vitamin", "suplemen").any { containsWholePhrase(n, it) } -> 4
+        listOf("obat", "apotek", "farmasi").any { containsWholePhrase(n, it) } -> 4
+        listOf("dokter", "konsultasi medis", "klinik").any { containsWholePhrase(n, it) } -> 4
 
         // Anak, peliharaan, perjalanan, dan pekerjaan/usaha.
-        listOf("popok", "pampers", "diapers").any { containsWholePhrase(n, it) } -> -1122
-        listOf("susu bayi", "formula bayi", "mpasi").any { containsWholePhrase(n, it) } -> -1121
-        listOf("daycare", "pengasuh", "babysitter").any { containsWholePhrase(n, it) } -> -1123
-        listOf("makanan kucing", "makanan anjing", "pakan hewan", "pasir kucing").any { containsWholePhrase(n, it) } -> -1161
-        listOf("dokter hewan", "klinik hewan", "vaksin hewan").any { containsWholePhrase(n, it) } -> -1162
-        listOf("tiket pesawat", "airline", "boarding pass").any { containsWholePhrase(n, it) } -> -1131
-        listOf("hotel", "penginapan", "homestay", "guest house").any { containsWholePhrase(n, it) } -> -1133
-        listOf("bahan baku", "stok barang", "barang dagangan").any { containsWholePhrase(n, it) } -> -1141
-        listOf("ongkir", "jasa kirim", "logistik", "ekspedisi").any { containsWholePhrase(n, it) } -> -1145
-        listOf("iklan", "ads", "promosi").any { containsWholePhrase(n, it) } -> -1144
-        listOf("admin bank", "biaya admin", "biaya transfer").any { containsWholePhrase(n, it) } -> -1171
+        listOf("popok", "pampers", "diapers").any { containsWholePhrase(n, it) } -> -1120
+        listOf("susu bayi", "formula bayi", "mpasi").any { containsWholePhrase(n, it) } -> -1120
+        listOf("daycare", "pengasuh", "babysitter").any { containsWholePhrase(n, it) } -> -1120
+        listOf("makanan kucing", "makanan anjing", "pakan hewan", "pasir kucing").any { containsWholePhrase(n, it) } -> -1160
+        listOf("dokter hewan", "klinik hewan", "vaksin hewan").any { containsWholePhrase(n, it) } -> -1160
+        listOf("tiket pesawat", "airline", "boarding pass").any { containsWholePhrase(n, it) } -> -1130
+        listOf("hotel", "penginapan", "homestay", "guest house").any { containsWholePhrase(n, it) } -> -1130
+        listOf("bahan baku", "stok barang", "barang dagangan").any { containsWholePhrase(n, it) } -> -1140
+        listOf("ongkir", "jasa kirim", "logistik", "ekspedisi").any { containsWholePhrase(n, it) } -> -1140
+        listOf("iklan", "ads", "promosi").any { containsWholePhrase(n, it) } -> -1140
+        listOf("admin bank", "biaya admin", "biaya transfer").any { containsWholePhrase(n, it) } -> -1170
 
         // Kategori umum yang tetap dipakai untuk struk sederhana.
         listOf("rokok", "kretek", "filter").any { containsWholePhrase(n, it) } -> 19
