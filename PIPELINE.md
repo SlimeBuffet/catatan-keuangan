@@ -14,18 +14,18 @@ Lingkungan runner:
 - Ubuntu GitHub-hosted runner.
 - JDK Temurin 21.
 - Android SDK Platform 36, Build Tools 36.0.0.
-- Gradle 9.9.3.
+- Gradle Wrapper 9.9.3; checksum distribusi dipin pada gradle/wrapper/gradle-wrapper.properties.
 - Dependency diambil dari Google Maven, Maven Central, dan Gradle Plugin Portal; `maven-local` tetap menjadi repositori opsional.
 
 Urutan verifikasi:
 1. Checkout source branch.
 2. Siapkan JDK dan Android SDK.
 3. Buat debug keystore sementara di runner (bukan release signing key).
-4. Pasang Gradle 9.9.3.
+4. Gunakan Gradle Wrapper 9.9.3; wrapper mengunduh distribusi dan memverifikasi SHA-256.
 5. Jalankan unit test, build APK debug, dan Android lint:
 
 ```bash
-gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
 6. Jika langkah verifikasi berhasil, unggah APK debug sebagai artifact bernama `catatan-keuangan-debug`.
@@ -37,28 +37,28 @@ Artifact bukan APK release dan bukan bukti uji di perangkat fisik.
 
 ## 2. Menjalankan secara lokal
 
-Prasyarat: JDK 21, Gradle 9.9.3, Android SDK Platform 36, dan Build Tools 36.0.0.
+Prasyarat: JDK 21, Android SDK Platform 36, dan Build Tools 36.0.0. Gradle 9.9.3 disediakan oleh wrapper.
 
 Verifikasi tool:
 
 ```bash
 java -version
-gradle --version
+./gradlew --version
 ```
 
 Build dan test dari root repository:
 
 ```bash
-gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
 Untuk build debug saja:
 
 ```bash
-gradle --no-daemon :app:assembleDebug
+./gradlew --no-daemon :app:assembleDebug
 ```
 
-Repository belum menyediakan Gradle Wrapper. Karena itu, gunakan instalasi Gradle 9.9.3 pada PATH atau workflow GitHub Actions yang memasang versi tersebut.
+Gradle Wrapper dipakai agar build lokal dan CI menggunakan distribusi Gradle yang sama. Properti wrapper memverifikasi checksum SHA-256 distribusi resmi.
 
 ## 3. Dependensi dan clean clone
 
@@ -70,7 +70,7 @@ Konfigurasi repositori berada di `settings.gradle.kts`:
 
 Versi plugin dan library dipusatkan di `gradle/libs.versions.toml`. Build clean clone tidak boleh bergantung pada folder pribadi seperti `/home/hatch/workspace`.
 
-Script `tools/run-gradle.sh`, `tools/run-unit-tests.sh`, dan `tools/fetch-deps.py` berasal dari lingkungan pengembangan lama. Script tersebut masih mengandung asumsi path dan file manifest dependency lokal; jangan jadikan itu prosedur build untuk clone baru. Workflow CI dan perintah Gradle di atas adalah jalur yang didukung saat ini.
+Script `tools/run-gradle.sh`, `tools/run-unit-tests.sh`, dan `tools/fetch-deps.py` berasal dari lingkungan pengembangan lama dan masih mengandung asumsi path/file manifest lokal. Jangan gunakan sebagai jalur build clone baru. Wrapper dan workflow CI adalah prosedur yang didukung.
 
 ## 4. Signing
 

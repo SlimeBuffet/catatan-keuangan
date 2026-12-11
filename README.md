@@ -39,12 +39,12 @@ Kebutuhan lokal:
 
 - JDK 21.
 - Android SDK Platform 36 dan Build Tools 36.0.0.
-- Gradle 9.9.3.
+- Gradle Wrapper mengunduh Gradle 9.9.3 dan memverifikasi checksum SHA-256 secara otomatis.
 
 Jalankan dari root repository:
 
 ```bash
-gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
 Output APK debug:
@@ -53,7 +53,7 @@ Output APK debug:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Repository saat ini belum menyertakan Gradle Wrapper (`gradlew` / `gradlew.bat`). GitHub Actions memasang Gradle 9.9.3 dan menjalankan workflow `.github/workflows/android-ci.yml` pada push dan pull request. Artefak APK debug hanya diunggah bila seluruh langkah verifikasi berhasil.
+Gradle Wrapper (`gradlew` / `gradlew.bat`) mengunci Gradle 9.9.3 dan memverifikasi checksum distribusi sebelum dipakai. Gunakan `./gradlew` di Linux/macOS atau `gradlew.bat` di Windows. GitHub Actions memakai wrapper yang sama pada push dan pull request. Artefak APK debug hanya diunggah bila seluruh langkah verifikasi berhasil.
 
 Lihat `TOOLCHAIN.md`, `PIPELINE.md`, dan `VERIFICATION.md` untuk detail lingkungan dan hasil pengujian terakhir.
 

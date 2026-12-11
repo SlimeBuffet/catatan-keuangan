@@ -9,8 +9,8 @@ dibangun ulang secara native dari aplikasi web `aplikasi-catatan-keuangan`
 - **Label aplikasi:** Catatan Keuangan (nama literal artifact; belum ada nama brand final — jangan mengarang nama lain)
 - **Package id:** `id.catatan.keuangan` (boleh diganti nanti saat nama final diputuskan)
 - **minSdk:** 26 (Android 8.0) — jalan di POCO M4 Pro dan HP kebanyakan
-- **targetSdk:** terbaru yang stabil saat build
-- **Build:** `./gradlew assembleDebug` (debug keystore bawaan cukup untuk sideload; Play Store langkah terpisah nanti)
+- **targetSdk:** 36 (compileSdk 36)
+- **Build:** `./gradlew :app:assembleDebug` (Gradle Wrapper 9.9.3; debug keystore hanya untuk sideload/test)
 
 ## Siapa & apa
 
@@ -30,11 +30,12 @@ dibangun ulang secara native dari aplikasi web `aplikasi-catatan-keuangan`
   Minggu + hari libur nasional merah (SKB 3 Menteri 2025–2027), cuti bersama titik kuning.
   Di luar 2025–2027 hanya Minggu yang merah.
 - Login email + kata sandi saja (tanpa kartu pilih profil). PIN (4–6 digit) hanya untuk
-  buka kunci setelah kunci otomatis 5 menit tidak dipakai. Hanya ada "Keluar" —
+  buka kunci setelah kunci otomatis 5 menit tidak dipakai. Hash kredensial baru memakai
+  PBKDF2-HMAC-SHA256; hash SHA-256 lama masih dapat diverifikasi. Hanya ada "Keluar" —
   tanpa Ganti Profil, tanpa tombol Kunci.
 - Offline-first, data lokal di HP (Room/SQLite). Tanpa server, tanpa sinkron.
-  Cadangan = file JSON v3 (lihat SCHEMA.md), kompatibel dua arah dengan aplikasi web:
-  ekspor dari web bisa diimpor di APK dan sebaliknya.
+  Android Auto Backup dinonaktifkan. Database lokal belum dienkripsi khusus saat tersimpan;
+  Cadangan APK saat ini = JSON v4 (lihat SCHEMA.md). Import menerima versi 1–4; v4 menambah histori pembayaran utang. Jangan mengasumsikan file v4 otomatis kompatibel dua arah dengan aplikasi web versi lama.
 - Ikon/logo asli saja; fallback chip inisial warna brand. Jangan mengarang nama/logo/kontak/harga.
 - Dua space: Uang Bersama / Uang Pribadi (pribadi_suami, pribadi_istri) yang TIDAK PERNAH
   tercampur. Pindah antar space ditolak dengan bahasa biasa.
@@ -85,7 +86,7 @@ dibangun ulang secara native dari aplikasi web `aplikasi-catatan-keuangan`
     Keluar; peringatan selisih total; struk panjang dibaca per pita horizontal yang
     tumpang-tindih bila perlu (logika gabung sama dengan aplikasi web).
 11. Pengaturan — Mode & Undang Pasangan; Profil & Keamanan (hanya profil login);
-    Salin Data / Pulihkan Data (ekspor/impor JSON v3); ganti kata sandi; ganti PIN.
+    Salin Data / Pulihkan Data (ekspor/impor JSON v4); ganti kata sandi; ganti PIN.
 12. Catat Uang — semua form baru default tanggal hari ini + tombol "Hari ini" bila tanggal
     berbeda; edit transaksi lama mempertahankan tanggal aslinya. Form edit punya
     "Catat Lagi Seperti Ini" (duplikat untuk pembelian berulang: gas, galon, bensin).

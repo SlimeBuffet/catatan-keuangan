@@ -7,7 +7,7 @@ Dokumen ini mencatat toolchain proyek yang dikonfigurasi untuk branch saat ini. 
 | Komponen | Versi |
 |---|---:|
 | JDK CI | Temurin 21 |
-| Gradle | 9.9.3 |
+| Gradle Wrapper | 9.9.3 |
 | Android Gradle Plugin | 9.5.3 |
 | Kotlin (built-in AGP) | 2.3.21 |
 | KSP | 2.3.15 |
@@ -30,14 +30,13 @@ sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 sdkmanager --licenses
 ```
 
-4. Instal Gradle 9.9.3 dan tambahkan folder `bin` ke PATH.
-5. Pastikan variabel `ANDROID_HOME` menunjuk ke folder Android SDK. `ANDROID_SDK_ROOT` boleh menunjuk ke lokasi yang sama.
+4. Pastikan variabel `ANDROID_HOME` menunjuk ke folder Android SDK. `ANDROID_SDK_ROOT` boleh menunjuk ke lokasi yang sama. Gradle 9.9.3 akan diunduh oleh wrapper saat pertama kali dijalankan.
 
 Contoh pemeriksaan:
 
 ```powershell
 java -version
-gradle --version
+gradlew.bat --version
 sdkmanager --list_installed
 ```
 
@@ -46,7 +45,7 @@ sdkmanager --list_installed
 Dari root repository:
 
 ```powershell
-gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+gradlew.bat --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
 APK debug akan berada di:
@@ -58,7 +57,7 @@ app/build/outputs/apk/debug/app-debug.apk
 Untuk build tanpa menjalankan semua tes dan lint:
 
 ```powershell
-gradle --no-daemon :app:assembleDebug
+gradlew.bat --no-daemon :app:assembleDebug
 ```
 
 Catatan: repository belum menyertakan `gradlew` atau `gradlew.bat`; Gradle 9.9.3 perlu tersedia pada PATH. GitHub Actions memasang Gradle secara otomatis sehingga kontributor tidak perlu memasangnya pada runner.

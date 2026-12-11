@@ -1,5 +1,7 @@
 # DESIGN.md — Catatan Keuangan (Android native)
 
+> **Catatan status dokumen (2026-12-11):** dokumen desain ini adalah snapshot arsitektur awal (6 Desember 2026), bukan laporan keadaan build terbaru. Sejumlah detail teknis telah berubah: backup APK kini JSON v4, hash kredensial baru PBKDF2-HMAC-SHA256 (hash SHA-256 lama masih dapat diverifikasi), dan toolchain aktif tercatat di gradle/libs.versions.toml. Untuk fakta aktif gunakan README.md, PRODUCT.md, SCHEMA.md, TOOLCHAIN.md, dan VERIFICATION.md.
+
 Arah: **"Buku kas rumah yang rapi dan tenang"** (sama dengan aplikasi web).
 
 ## 1. Kasus pakai, batasan, asumsi (system-design-primer langkah 1)
@@ -7,7 +9,7 @@ Arah: **"Buku kas rumah yang rapi dan tenang"** (sama dengan aplikasi web).
 - 2 pengguna, 1 HP bersama (utama). ~100 transaksi/bulan, ~1.200/tahun.
   Rasio baca:tulis tinggi di Beranda/Laporan, tulis kecil (beberapa transaksi/hari).
 - Offline total: tidak ada jaringan sama sekali saat mencatat. Satu-satunya jalan
-  data keluar/masuk HP adalah file cadangan JSON v3 (lihat SCHEMA.md).
+  data keluar/masuk HP adalah file cadangan JSON v4 (lihat SCHEMA.md).
 - Data sensitif (uang keluarga) — tidak ada telemetri, tidak ada foto yang disimpan,
   tidak ada data yang dikirim ke server mana pun. OCR Foto Struk on-device (ML Kit).
 - Bahasa Indonesia, Rupiah, tanggal Indonesia, libur nasional SKB 3 Menteri 2025–2027.
@@ -19,7 +21,7 @@ UI (Compose + Material 3, NavigationDrawer)
   → ViewModel per layar (StateFlow)
   → Repository (satu pintu ke data; semua tulis uang dalam satu transaksi DB)
   → Room (SQLite, satu database, satu file) + DataStore (pengaturan kecil: mode, space aktif, kunci otomatis)
-  → File cadangan JSON v3 (impor/ekspor, via Storage Access Framework)
+  → File cadangan JSON v4 (impor/ekspor, via Storage Access Framework)
   → ML Kit Text Recognition on-device (Foto Struk) + parser baris lokal
 ```
 
@@ -30,8 +32,8 @@ UI (Compose + Material 3, NavigationDrawer)
 
 ## 3. Komponen inti — skema Room (uang = Long integer Rupiah, JANGAN float)
 
-- `profiles`: id, name, role (suami/istri), email (nullable), passwordHash (SHA-256 + salt),
-  pinHash (SHA-256 + salt), color, space ("pribadi"), createdAt (epoch ms).
+- `profiles`: id, name, role (suami/istri), email (nullable), passwordHash (PBKDF2-HMAC-SHA256 + salt untuk hash baru; verifikasi hash SHA-256 legacy),
+  pinHash (PBKDF2-HMAC-SHA256 + salt untuk hash baru; verifikasi hash SHA-256 legacy), color, space ("pribadi"), createdAt (epoch ms).
   Catatan: kata sandi/PIN hanya hash + salt yang disimpan; tidak ada PIN/kata sandi mentah.
 - `wallets`: id, nickname, bankKey, bankName, owner (suami/istri/bersama),
   space (bersama/pribadi_suami/pribadi_istri), balance (Long), archived, createdAt.
@@ -226,7 +228,7 @@ mencantumkan tanggal per versi dan artefaknya tidak ada di Maven Central
 | androidx.room (runtime/ktx/compiler via KSP) | 2.6.1 | 29 Nov 2023 (developer.android.com/jetpack/androidx/releases/room) | Database lokal offline | Apache-2.0 |
 | androidx.navigation:navigation-compose | 2.7.7 | 7 Feb 2024 (developer.android.com/jetpack/androidx/releases/navigation) | Navigasi antar layar | Apache-2.0 |
 | androidx.lifecycle (runtime-compose, viewmodel-compose) | 2.8.7 | 30 Okt 2024 (mvnrepository.com — lifecycle-runtime-ktx / lifecycle-viewmodel-compose 2.8.7) | ViewModel + StateFlow | Apache-2.0 |
-| kotlinx-serialization-json | 1.7.3 | 19 Sep 2024 (mvnrepository.com/artifact/org.jetbrains.kotlinx/kotlinx-serialization-json) | Cadangan JSON v3 | Apache-2.0 |
+| kotlinx-serialization-json | 1.7.3 | 19 Sep 2024 (mvnrepository.com/artifact/org.jetbrains.kotlinx/kotlinx-serialization-json) | Cadangan JSON v4 | Apache-2.0 |
 | ML Kit text-recognition (on-device) | 16.0.1 | tidak dapat diverifikasi pada 2026-12-06 (lihat catatan di atas tabel) | OCR Foto Struk, tanpa server | Apache-2.0 |
 | CameraX (core/camera2/lifecycle/view) | 1.3.4 | 12 Jun 2024 (mvnrepository.com/artifact/androidx.camera/camera-video 1.3.4 — semua artefak camera-* 1.3.4 satu rilis yang sama) | Kamera Foto Struk | Apache-2.0 |
 | DataStore Preferences | 1.1.1 | 1 Mei 2024 (developer.android.com/jetpack/androidx/releases/datastore) | Pengaturan kecil + kunci otomatis | Apache-2.0 |
@@ -251,7 +253,7 @@ tersedia (fallback yang sudah disepakati).
   `./tools/run-unit-tests.sh` (JUnitCore langsung) — harus hijau dengan angka
   (terakhir: OK 41 tests, 2026-12-06 — 34 lama + 3 FontFallbackTest + 3
   formatRupiahCompact + 1 ThemeTokensTest).
-- Unit test wajib: parsing impor JSON v3 (file uji buatan sendiri), format Rupiah
+- Unit test wajib: parsing impor JSON v4 (file uji buatan sendiri), format Rupiah
   bertitik (termasuk saat mengetik), matematika Batas Belanja (sisa per hari,
   status 75%, rollover), penggabungan pita Foto Struk.
 - `validateRaw` cadangan (Backup.kt) wajib menolak SEBELUM data disentuh:

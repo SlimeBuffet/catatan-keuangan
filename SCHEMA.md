@@ -1,4 +1,4 @@
-# SCHEMA.md — Backup JSON v3 (aplikasi web ↔ APK Android)
+# SCHEMA.md — Backup JSON v4 (APK Android; meneruskan format web v3)
 
 Sumber: `exportData` aplikasi web `aplikasi-catatan-keuangan` (sekali, read-only,
 2026-12-06). Dokumen ini HANYA mencatat struktur field — TIDAK berisi data keuangan
@@ -8,7 +8,7 @@ asli pengguna. Nilai contoh di bawah adalah placeholder, bukan data pengguna.
 
 | Field | Tipe | Keterangan |
 |---|---|---|
-| `version` | int | `3` |
+| `version` | int | `4` |
 | `exportedAt` | long | epoch ms saat ekspor |
 | `mode` | string | `"bersama"` \| `"pribadi"` |
 | `bersamaActive` | boolean | apakah Uang Bersama aktif untuk dua orang |
@@ -22,14 +22,15 @@ asli pengguna. Nilai contoh di bawah adalah placeholder, bukan data pengguna.
 | `budgets` | array | |
 | `wishes` | array | |
 | `deposits` | array | setoran ke Cita-cita |
-| `debts` | array | |
+| `debts` | array | kewajiban dan jumlah yang telah dibayar |
+| `debtPayments` | array | histori pembayaran utang/piutang (tambahan v4) |
 | `bills` | array | |
 | `billPayments` | array | tanda lunas per bulan |
 | `priceEntries` | array | riwayat harga per barang |
 
 Catatan impor (dari perilaku aplikasi web): file yang BUKAN cadangan aplikasi ini
 DITOLAK sebelum data disentuh (jangan pernah menimpa data dengan file asing).
-Cadangan v1/v2 (tanpa space) dipulihkan sebagai Bersama, semua di Uang Bersama.
+APK menerima cadangan v1–v4. v1/v2 (tanpa space) dipulihkan sebagai Bersama, semua di Uang Bersama. v3 tidak memiliki `debtPayments`; histori pembayaran yang tidak ada pada file lama tidak dapat direkonstruksi.
 Profil mempertahankan nama + email; PIN + kata sandi TIDAK ikut dalam ekspor
 (tidak ada hash PIN di ekspor).
 
@@ -127,10 +128,18 @@ perlakukan sebagai turunan (hitung ulang saat impor, jangan percaya begitu saja)
 
 ## debts
 
-`{ "kind": "utang"|"piutang", "personName", "amount": int,
-   "dueDate": null|"YYYY-MM-DD", "note", "space" }`
-(+ `paidAmount` / pembayaran terpisah — bentuk disimpulkan dari
-`recorddebtpayment`; uji round-trip.)
+`DebtDto`: `{ "id", "kind": "utang"|"piutang", "personName", "amount": int,
+   "paidAmount": int, "dueDate": null|"YYYY-MM-DD", "note", "space", "createdAt" }`.
+
+## debtPayments (tambahan v4)
+
+`DebtPaymentDto`: `{ "id", "debtId", "amount": int, "date": "YYYY-MM-DD",
+   "transactionId": null|long, "createdAt": epoch-ms }`.
+
+Histori pembayaran disimpan terpisah dari akumulasi `paidAmount`. `transactionId`
+menunjuk catatan kas bila pembayaran memakai dompet; nilainya null bila tidak ada
+transaksi kas terkait. File v1–v3 yang tidak memiliki array ini diimpor dengan
+histori kosong, sementara `paidAmount` tetap dipertahankan.
 
 ## bills
 
@@ -154,15 +163,14 @@ canva, microsoft-365, cicilan, sekolah, pajak, iuran, lainnya/custom.
 
 ## Aturan impor (APK)
 
-1. Validasi dulu: `version` harus 1/2/3 dan ada kunci `transactions` + `wallets` +
+1. Validasi dulu: `version` harus 1/2/3/4 dan ada kunci `transactions` + `wallets` +
    `categories` — bila bukan cadangan aplikasi ini, TOLAK sebelum menyentuh data
    (pesan bahasa biasa; data lama tetap utuh).
 2. v1/v2 → semua space jadi `"bersama"`, mode `"bersama"`.
 3. Ganti SELURUH data dengan isi file (seperti aplikasi web) — tapi HANYA setelah
    validasi lolos dan pengguna menekan konfirmasi (tampilkan ringkasan isi file:
    jumlah transaksi, dompet, dan mode sebelum menimpa).
-4. Uang selalu integer; tolak nilai pecahan/negatif pada amount (kecuali balance 0).
+4. Uang selalu integer. Validasi menolak nilai pecahan dan negatif pada field uang, termasuk saldo dompet, pembayaran, tagihan, batas belanja, serta harga.
 5. `id` dipertahankan agar ekspor ulang dari APK menghasilkan file yang sama
    strukturnya dengan ekspor web (id kategori 1–22 tetap sama).
-6. Ekspor APK harus menghasilkan JSON dengan field dan nama kunci yang SAMA dengan
-   ekspor web di atas, sehingga file ekspor APK bisa diimpor kembali oleh aplikasi web.
+6. JSON v4 adalah format aktif APK. Ia mempertahankan field v3 dan menambahkan `debtPayments`; kompatibilitas import web harus diuji pada versi web yang benar-benar digunakan sebelum menyatakan round-trip dua arah.
