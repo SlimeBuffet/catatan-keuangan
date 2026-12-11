@@ -361,6 +361,7 @@ interface DebtDao {
     @Query("DELETE FROM debts WHERE id = :id") suspend fun deleteById(id: Long)
     @Query("DELETE FROM debts") suspend fun deleteAll()
     @Insert suspend fun insertPayment(p: DebtPayment): Long
+    @Query("SELECT * FROM debt_payments ORDER BY date, id") suspend fun allPayments(): List<DebtPayment>
     @Query("SELECT * FROM debt_payments WHERE transactionId = :transactionId LIMIT 1") suspend fun paymentByTransactionId(transactionId: Long): DebtPayment?
     @Query("DELETE FROM debt_payments WHERE id = :id") suspend fun deletePaymentById(id: Long)
     @Query("DELETE FROM debt_payments") suspend fun deleteAllPayments()
