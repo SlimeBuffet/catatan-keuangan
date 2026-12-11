@@ -177,6 +177,7 @@ class SubcategoryTest {
         assertEquals(17, guessCategoryId("Aqua Galon"))
         assertEquals(-1000, guessCategoryId("Beras 5kg"))
         assertEquals(19, guessCategoryId("Rokok Gudang Garam"))
+        assertEquals(-1002, guessCategoryId("Udang Segar"))
         assertEquals(-1300, guessCategoryId("Barang Tidak Dikenal Xyz"))
     }
 }
