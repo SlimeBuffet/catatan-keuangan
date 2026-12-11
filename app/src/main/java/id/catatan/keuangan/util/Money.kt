@@ -377,12 +377,15 @@ fun guessCategoryId(itemName: String): Int {
         listOf("beras", "gula", "minyak goreng", "telur", "mie", "mi instan", "indomie",
             "santan", "kecap", "saos", "saus", "snack", "camilan").any { containsWholePhrase(n, it) } -> 1
 
-        // Kendaraan: minyak/oli harus dibedakan dari bahan pangan.
-        listOf("oli", "oil", "pelumas").any { containsWholePhrase(n, it) } -> 24
-        listOf("bengkel", "servis", "service", "ganti ban", "ban motor").any { containsWholePhrase(n, it) } -> 25
-        listOf("pajak kendaraan", "pajak motor", "pajak mobil", "stnk", "bpkb").any { containsWholePhrase(n, it) } -> 26
-        listOf("parkir", "toll", "tol ", "e-toll").any { containsWholePhrase(n, it) } -> 27
-        listOf("bbm mobil", "pertalite", "pertamax", "solar", "bensin", "ojek", "motor").any { containsWholePhrase(n, it) } -> 2
+        // Biaya kendaraan disarankan ke satu kategori utama; rincian barang/jasa
+        // tetap tersimpan pada nama item/transaksi, bukan menjadi subkategori default.
+        listOf(
+            "oli", "oil", "pelumas", "bengkel", "servis", "service",
+            "ganti ban", "ban motor", "pajak kendaraan", "pajak motor",
+            "pajak mobil", "stnk", "bpkb", "parkir", "toll", "tol ",
+            "e-toll", "bbm mobil", "pertalite", "pertamax", "solar",
+            "bensin", "ojek", "motor"
+        ).any { containsWholePhrase(n, it) } -> 23
         listOf("gas", "lpg", "elpiji").any { containsWholePhrase(n, it) } -> 16
 
         // Air minum dan kebersihan rumah.
@@ -391,7 +394,7 @@ fun guessCategoryId(itemName: String): Int {
         listOf("sabun cuci", "deterjen", "pembersih", "tisu", "karbol", "pemutih").any { containsWholePhrase(n, it) } -> 6
 
         // Perawatan diri dan kesehatan.
-        listOf("sampo", "shampo", "lotion", "vaseline", "bedak", "parfum", "pasta gigi",
+        listOf("perawatan diri", "sampo", "shampo", "lotion", "bedak", "parfum", "pasta gigi",
             "odol", "sikat gigi", "sabun mandi", "sabun cair", "deodoran", "sunscreen",
             "skincare", "serum", "moisturizer", "toner").any { containsWholePhrase(n, it) } -> 28
         listOf("dokter gigi", "klinik gigi", "tambal gigi", "cabut gigi").any { containsWholePhrase(n, it) } -> 4
@@ -413,6 +416,10 @@ fun guessCategoryId(itemName: String): Int {
         listOf("ongkir", "jasa kirim", "logistik", "ekspedisi").any { containsWholePhrase(n, it) } -> -1140
         listOf("iklan", "ads", "promosi").any { containsWholePhrase(n, it) } -> -1140
         listOf("admin bank", "biaya admin", "biaya transfer").any { containsWholePhrase(n, it) } -> -1170
+
+        // Istilah umum: hindari membuat kategori dari merek atau nama barang.
+        // Letakkan setelah aturan khusus (mis. makanan hewan) agar tidak salah klasifikasi.
+        listOf("makan", "makanan", "food").any { containsWholePhrase(n, it) } -> 1
 
         // Kategori umum yang tetap dipakai untuk struk sederhana.
         listOf("rokok", "kretek", "filter").any { containsWholePhrase(n, it) } -> 19

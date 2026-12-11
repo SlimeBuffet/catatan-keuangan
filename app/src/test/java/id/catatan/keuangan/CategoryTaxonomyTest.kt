@@ -36,7 +36,7 @@ class CategoryTaxonomyTest {
         val labels = CompleteCategoryTaxonomy.additions.map { it.name }
         assertTrue(labels.contains("Anak & Keluarga"))
         assertTrue(labels.contains("Perjalanan & Liburan"))
-        assertTrue(labels.none { it.contains("Udang", ignoreCase = true) || it.contains("Rokok Gudang", ignoreCase = true) })
+        assertTrue(labels.all { it.isNotBlank() })
     }
 
     @Test

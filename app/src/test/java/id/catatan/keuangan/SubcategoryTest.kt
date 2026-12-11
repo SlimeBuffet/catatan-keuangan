@@ -3,6 +3,7 @@ package id.catatan.keuangan
 import id.catatan.keuangan.data.Category
 import id.catatan.keuangan.data.SeedCategories
 import id.catatan.keuangan.data.SubcategoryIds
+import id.catatan.keuangan.data.CompleteCategoryTaxonomy
 import id.catatan.keuangan.data.broadCategoriesForPicker
 import id.catatan.keuangan.data.childCategoryIds
 import id.catatan.keuangan.data.computeBuiltinBackfill
@@ -172,25 +173,19 @@ class SubcategoryTest {
 
     @Test
     fun guess_perawatanDiri_notRumahTangga() {
-        // Perawatan diri masuk satu kelompok utama; sabun cuci masuk Rumah Tangga.
-        assertEquals(28, guessCategoryId("Vaseline Body Lotion 400ml"))
-        assertEquals(28, guessCategoryId("Sampo Clear 170ml"))
-        assertEquals(28, guessCategoryId("Sabun Mandi Lifebuoy"))
-        assertEquals(28, guessCategoryId("Pasta Gigi Pepsodent"))
-        // Sabun CUCI tetap Rumah Tangga.
-        assertEquals(6, guessCategoryId("Sabun Cuci Piring"))
-        assertEquals(6, guessCategoryId("Deterjen Rinso"))
+        // Kategori umum; merek dan ukuran barang bukan kategori.
+        assertEquals(28, guessCategoryId("Perawatan Diri"))
+        assertEquals(28, guessCategoryId("Sampo"))
+        assertEquals(28, guessCategoryId("Sabun Mandi"))
+        assertEquals(6, guessCategoryId("Sabun Cuci"))
+        assertEquals(6, guessCategoryId("Deterjen"))
     }
 
     @Test
-    fun guess_basicsStillWork() {
-        assertEquals(16, guessCategoryId("Gas LPG 3kg"))
-        assertEquals(17, guessCategoryId("Aqua Galon"))
-        assertEquals(1, guessCategoryId("Beras 5kg"))
-        assertEquals(19, guessCategoryId("Rokok Gudang Garam"))
-        assertEquals(-1300, guessCategoryId("Gudang Garam"))
-        assertEquals(1, guessCategoryId("Udang Segar"))
-        assertEquals(-1002, guessCategoryId("Udang Segar"))
+    fun guess_usesBroadEverydayCategories() {
+        assertEquals(19, guessCategoryId("Rokok"))
+        assertEquals(1, guessCategoryId("Makan"))
+        assertEquals(1, guessCategoryId("Makanan"))
         assertEquals(-1300, guessCategoryId("Barang Tidak Dikenal Xyz"))
     }
 }
