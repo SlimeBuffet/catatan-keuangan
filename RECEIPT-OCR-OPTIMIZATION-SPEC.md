@@ -425,3 +425,24 @@ Do not invent accuracy percentages before collecting a representative Indonesian
 - [ScanMate concept UI](https://dribbble.com/shots/26355130-ScanMate-Smart-Receipt-Expense-Tracker-App-UI) — review-details and save separation; concept inspiration only.
 
 **Release gate:** no “Foto Struk siap produksi” claim before all-or-nothing batch save, parser tests, representative real receipt tests and at least one physical Android device walkthrough pass.
+
+
+---
+
+## 10. Implemented source changes — 2026-12-11
+
+The current branch has implemented the following source-level improvements:
+
+- Gallery selection supports one batch of up to eight images and processes them sequentially.
+- Camera and gallery images use a two-pass bounds decode and are downsampled so the longest side is at most approximately 2,600 px before OCR. Temporary bitmaps are recycled after recognition.
+- ML Kit callback handling checks cancellation state; OCR no longer assumes every task callback is still active.
+- The total-line heuristic ignores lines containing `SUBTOTAL` and accepts only a positive parsed total.
+- Every enabled item is validated before saving. Quantity × unit-price and the grand total use overflow-checked arithmetic.
+- The whole receipt is stored through one Room transaction: wallet sufficiency is checked once against the aggregate, then all transaction rows and price-history rows are inserted together. If validation fails, no item or balance change is committed.
+- An unknown product maps to **Perlu Ditinjau**. The user must assign a category before the save action can proceed.
+
+### Still outstanding before calling the OCR feature production-ready
+
+The current source does **not** yet implement perspective correction, manual crop/rotate, EXIF-orientation regression coverage, merchant/date/tax/discount parsing, duplicate receipt idempotency keys, line confidence review, or a durable draft that survives process death. These remain in the specification backlog.
+
+The all-or-nothing database path and parser/category rules are unit-testable, but real thermal-paper, skew, blur, glare, long-overlap and low-memory cases still need a representative Indonesian receipt corpus and a physical-device walkthrough. Do not report OCR accuracy or production readiness before those tests exist.
