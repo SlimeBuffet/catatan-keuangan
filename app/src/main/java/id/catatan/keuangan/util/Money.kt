@@ -403,6 +403,23 @@ fun guessCategoryId(itemName: String): Int {
     }
 }
 
+/**
+ * Hitung grand total seluruh item struk dengan pemeriksaan overflow.
+ * null berarti ada kuantitas/harga yang tidak valid atau total melampaui Long.
+ */
+fun safeReceiptLineSum(lines: List<Pair<Int, Long>>): Long? {
+    var total = 0L
+    for ((quantity, unitPrice) in lines) {
+        val lineTotal = safeReceiptLineTotal(quantity, unitPrice) ?: return null
+        total = try {
+            Math.addExact(total, lineTotal)
+        } catch (_: ArithmeticException) {
+            return null
+        }
+    }
+    return total
+}
+
 /** Selisih total struk vs jumlah baris: positif = struk lebih besar dari baris. */
 fun receiptTotalDiff(receiptTotal: Long, lineSum: Long): Long = receiptTotal - lineSum
  
