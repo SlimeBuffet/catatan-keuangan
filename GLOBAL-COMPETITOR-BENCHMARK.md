@@ -101,6 +101,39 @@ Daftar berikut merupakan sampel studi lintas pasar, bukan ranking resmi top 25 d
 
 ---
 
+## 2.1 Additional country-specific market snapshots
+
+These additional markets were checked against country-focused comparisons or local platform listings in December 2026. They broaden the sample; they still do not mean every app in every country has been exhaustively audited.
+
+| Market | Local examples found | Standard/pattern exposed |
+|---|---|---|
+| Singapore | Dobin, Monny, Household Account Book, DBS digibank/SGFinDex, YNAB, Wallet, Spendee, Zenmoney | Card reward/bill tracking, zero-based planning, local open-finance aggregation, household sharing and no-login/manual alternatives |
+| Malaysia | MAE, Realbyte Money Manager, Wallet, Spendee, Goodbudget, Toshl | Bank-native overview vs manual household ledger; multi-currency; export and local-bank coverage checks |
+| Philippines | LAYA, Realbyte Money Manager, Monefy, Spendee, Wallet, YNAB, Splitwise | GCash/Maya and cash-ledger workflows, utang, quick add, peso support, and a need to verify e-wallet connectivity rather than assume it |
+| Spain | Fintonic, Wallet, Spendee, Toshl | Local bank aggregation and categorization; local coverage is stronger than a global app in supported domestic banks |
+| Germany / Austria | Finanzguru, Finanzblick, Wallet, Spendee | Contracts, fixed recurring costs, bank feeds, and local banking support |
+| France | Bankin', Wallet, Spendee | Bank aggregation, monthly planning and transaction categorization |
+| Portugal | Boonzi, Toshl, Wallet, Money Manager, Santander app | Local bank-native expense views, manual cross-bank tracking and local currency context |
+| Mexico | Monefy, Wallet, Spendee, Mobills, Fintonic availability checks, local bank apps | MXN, cash, recurring payments/installments, and the reality that some foreign bank-aggregation claims do not cover local banks |
+| Colombia | Money Manager, Monefy, Wallet, Spendee, Finy, local bank/e-wallet apps | Cash + e-wallet records, COP, CSV/manual import, limited cross-bank connections |
+| Argentina | Finy, Kesef, Mobills, Monefy, Money Manager, Spendee, Wallet | ARS/USD use, cuotas/installments, Mercado Pago capture and voice/receipt/chat capture methods |
+| Chile | Global trackers and local bank/payment apps; check each app's current availability | Country availability and service status can change; do not assume a regional app operates in every Latin American market |
+| Taiwan | Local household-accounting apps and global Money Manager/Spendee listings | Calendar-led expense logging, local-language category conventions, and localized app-store discovery |
+
+**Useful local comparison sources**
+- [Singapore budgeting apps, updated 7 Dec 2026 — SingSaver](https://www.singsaver.com.sg/investment/blog/best-budgeting-apps)
+- [Malaysia expense tracker comparison — StashAway Malaysia](https://www.stashaway.my/r/best-free-expense-tracker-budgeting-apps-malaysia)
+- [Philippines expense tracker comparison, checked 13 Nov 2026 — LAYA](https://www.laya.finance/guides/best-expense-tracker-app-philippines)
+- [Europe budgeting apps 2026 — Bica](https://trybica.com/guides/best-budgeting-apps-europe/)
+- [Portugal expense apps — Santander Portugal](https://www.santander.pt/salto/apps-para-controlar-despesas-portugal)
+- [Latin America expense trackers, updated 8 Dec 2026 — Outlayr](https://tryoutlayr.com/es/guides/best-expense-tracker-apps-latin-america)
+- [Mexico and Colombia market comparison — Budgycat](https://budgycat.com/es/blog/mejores-apps-para-controlar-gastos)
+- [Taiwan App Store budget category snapshot, 6 Dec 2026 — AppTuningLab](https://apptuninglab.com/rankings/tw/budget)
+
+**Market-specific adaptation rule:** country-specific bank feeds, SMS parsing, UPI, GCash/Maya, Mercado Pago, SGFinDex, Open Finance or similar connections are not universal UX standards. They are local integration choices with distinct permission, consent, privacy, bank coverage, pricing and data-quality constraints. Catatan Keuangan remains offline-first unless a future integration is explicitly scoped and reviewed.
+
+---
+
 ## 3. Patterns that repeat across strong products
 
 ### 3.1 Navigation and information architecture
@@ -174,7 +207,7 @@ These are observed public feedback examples and recurring themes, not statistica
 
 | Complaint theme | Public signal | Standard we should adopt |
 |---|---|---|
-| Slow or unresponsive after redesign/update | Spendee reviews in Aug–Sep 2026 mention lag, slower input and confusing changed UI | Performance and task completion must not regress to add decorative UI |
+| Slow or unresponsive after redesign/update | Spendee reviews in Aug–Oct 2026 mention lag after update, delayed amount entry, freezing after tapping Add, and a report of categories disappearing after an update; developer responses acknowledged/fixed some defects in later releases | Performance, migration safety and task completion must not regress to add decorative UI |
 | Navigation or system bars cover controls | Monarch Play review on 8 Dec 2026 reports bottom edit controls obscured by Android navigation area | Edge-to-edge and IME/device inset tests are mandatory |
 | Automatic transaction changes reduce user control | Monarch Play review on 3 Dec 2026 objects to automatic renaming | Automation must be reversible, explainable and opt-out where it changes user data |
 | Account balance does not refresh after edits | FinArt review dated 22 Nov 2026 reports stale balance after deleting an entry | Derived totals must update consistently after create/edit/delete/restore |
