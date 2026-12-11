@@ -70,6 +70,11 @@ class ReceiptTest {
     }
 
     @Test
+    fun parseReceiptLine_overflowQuantityTimesUnitPriceIsRejected() {
+        assertNull(parseReceiptLine("BULK ITEM 2147483647x 1000000000000"))
+    }
+
+    @Test
     fun guessCategory_basics() {
         assertEquals(16, guessCategoryId("GAS LPG 3KG"))
         assertEquals(17, guessCategoryId("AQUA GALON"))
