@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -741,12 +743,14 @@ private const val MAX_OCR_IMAGE_DIMENSION = 2600
  */
 private fun loadBitmap(context: Context, uri: Uri): Bitmap? {
     return try {
+        // Baca dimensi tanpa mengalokasikan pixel buffer.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { input ->
             BitmapFactory.decodeStream(input, null, bounds)
         }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
+        // Batasi alokasi gambar besar sebelum decode sebenarnya.
         var sampleSize = 1
         val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
         while (longestSide / sampleSize > MAX_OCR_IMAGE_DIMENSION) {
@@ -756,8 +760,50 @@ private fun loadBitmap(context: Context, uri: Uri): Bitmap? {
             inSampleSize = sampleSize
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        context.contentResolver.openInputStream(uri)?.use { input ->
+        val decoded = context.contentResolver.openInputStream(uri)?.use { input ->
             BitmapFactory.decodeStream(input, null, options)
+        } ?: return null
+
+        // BitmapFactory mengabaikan tag orientasi JPEG. Baca EXIF secara
+        // terpisah agar foto portrait/landscape dan kamera depan yang mirror
+        // tidak dikirim ke ML Kit dalam posisi menyamping/terbalik.
+        val orientation = context.contentResolver.openInputStream(uri)?.use { input ->
+            ExifInterface(input).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        } ?: ExifInterface.ORIENTATION_NORMAL
+
+        val transform = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> transform.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> transform.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                transform.setRotate(180f)
+                transform.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                transform.setRotate(90f)
+                transform.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> transform.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                transform.setRotate(-90f)
+                transform.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> transform.setRotate(-90f)
+        }
+
+        if (orientation == ExifInterface.ORIENTATION_NORMAL ||
+            orientation == ExifInterface.ORIENTATION_UNDEFINED
+        ) {
+            decoded
+        } else {
+            val oriented = Bitmap.createBitmap(
+                decoded, 0, 0, decoded.width, decoded.height, transform, true
+            )
+            if (oriented !== decoded && !decoded.isRecycled) decoded.recycle()
+            oriented
         }
     } catch (_: Exception) {
         null
