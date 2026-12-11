@@ -173,8 +173,6 @@ object CompleteCategoryTaxonomy {
         c(-1171, "Biaya Admin Bank", "keluar", "account-balance", "#78716C", -1170),
         c(-1172, "Biaya Transfer", "keluar", "credit-card", "#0E7C86", -1170),
         c(-1173, "Bunga Pinjaman", "keluar", "credit-card", "#B91C1C", -1170),
-        c(-1174, "Pembayaran Pokok Utang", "keluar", "account-balance", "#92400E", -1170),
-        c(-1175, "Setoran Tabungan", "keluar", "savings", "#0E7C86", -1170),
 
         // ── PENDAPATAN: Gaji, Usaha, Bonus, Investasi (induk lama) ───────
         c(-1200, "Gaji Pokok", "masuk", "briefcase", "#0B5D43", 11),
@@ -210,8 +208,6 @@ object CompleteCategoryTaxonomy {
         c(-1263, "Refund & Pengembalian Dana", "masuk", "receipt", "#1E9E6A", -1260),
         c(-1264, "Reimburse", "masuk", "receipt", "#0E7C86", -1260),
 
-        c(-1270, "Penerimaan Piutang", "masuk", "account-balance", "#0E7C86"),
-        c(-1271, "Pelunasan Piutang", "masuk", "account-balance", "#0E7C86", -1270)
     )
 
     /**
