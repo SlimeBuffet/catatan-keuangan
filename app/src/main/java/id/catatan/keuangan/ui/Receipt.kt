@@ -148,23 +148,44 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
     }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
             scope.launch {
                 busy = true
-                status = "Membaca foto..."
-                val bitmap = loadBitmap(context, uri)
-                if (bitmap != null) {
-                    processBitmap(context, bitmap, onLines = { lines ->
-                        strips = strips + listOf(lines)
-                        rebuildItems(strips)
-                        ocrFailed = lines.isEmpty()
-                        status = if (lines.isEmpty()) "Tidak ada teks yang terbaca dari foto ini." else "Selesai dibaca. Periksa tiap barang sebelum disimpan."
-                    }, onTotal = { total -> if (total > 0) receiptTotal = total })
-                } else {
-                    ocrFailed = true
-                    status = "Foto tidak bisa dibaca. Coba foto lain."
+                val selectedUris = uris.take(8)
+                val newStrips = mutableListOf<List<String>>()
+                var unreadable = 0
+                selectedUris.forEachIndexed { index, uri ->
+                    status = "Membaca foto ${index + 1} dari ${selectedUris.size}..."
+                    val bitmap = loadBitmap(context, uri)
+                    if (bitmap == null) {
+                        unreadable++
+                    } else {
+                        var recognizedLines: List<String> = emptyList()
+                        processBitmap(
+                            context,
+                            bitmap,
+                            onLines = { lines -> recognizedLines = lines },
+                            onTotal = { total -> if (total > 0) receiptTotal = total }
+                        )
+                        if (recognizedLines.isNotEmpty()) newStrips += recognizedLines
+                        else unreadable++
+                    }
+                }
+
+                if (newStrips.isNotEmpty()) {
+                    strips = strips + newStrips
+                    rebuildItems(strips)
+                }
+                ocrFailed = newStrips.isEmpty()
+                status = when {
+                    newStrips.isEmpty() -> "Tidak ada teks yang terbaca. Coba foto yang lebih terang, fokus, dan lurus."
+                    unreadable == 0 -> "Berhasil membaca ${newStrips.size} foto. Periksa semua barang sebelum disimpan."
+                    else -> "Berhasil membaca ${newStrips.size} foto; $unreadable foto tidak terbaca. Periksa barang sebelum disimpan."
+                }
+                if (uris.size > selectedUris.size) {
+                    status += " Maksimal 8 foto diproses dalam satu pilihan."
                 }
                 busy = false
             }
@@ -274,7 +295,7 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                                 object : ImageCapture.OnImageSavedCallback {
                                     override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                                         scope.launch {
-                                            val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+                                            val bitmap = loadBitmap(context, Uri.fromFile(file))
                                             file.delete() // foto tidak disimpan
                                             if (bitmap != null) {
                                                 processBitmap(context, bitmap, onLines = { lines ->
@@ -445,40 +466,60 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                             vm.showMessage("Pilih dompet dulu.")
                             return@Button
                         }
-                        val enabled = items.filter { it.enabled && it.name.isNotBlank() && it.unitPrice > 0 }
+                        val enabled = items.filter { it.enabled }
                         if (enabled.isEmpty()) {
                             vm.showMessage("Tidak ada barang yang dicentang.")
                             return@Button
                         }
+                        val expenseCategoryIds = categories.filter { it.kind == "keluar" }.map { it.id }.toSet()
+                        val invalid = enabled.firstOrNull {
+                            it.name.isBlank() || it.qty <= 0 || it.unitPrice <= 0 ||
+                                it.categoryId !in expenseCategoryIds
+                        }
+                        if (invalid != null) {
+                            vm.showMessage("Periksa nama, jumlah, harga, dan kategori setiap barang yang dicentang.")
+                            return@Button
+                        }
                         busy = true
                         scope.launch {
-                            var saved = 0
-                            for (it in enabled) {
-                                val total = it.qty.toLong() * it.unitPrice
-                                val tx = Transaction(
-                                    kind = "keluar", amount = total, date = receiptDate,
-                                    categoryId = it.categoryId, walletId = wid,
-                                    note = if (storeName.isNotBlank()) storeName else "Struk",
-                                    priceItemName = it.name, priceItemQuantity = it.qty,
-                                    priceItemUnitPrice = it.unitPrice, priceItemVariant = null,
-                                    priceItemSource = "struk",
-                                    enteredBy = me?.role ?: "suami", space = settings.activeSpace
-                                )
-                                val r = vm.repo.addTransaction(
-                                    tx,
-                                    PriceEntry(
-                                        itemKey = it.name.trim().lowercase() + "|",
-                                        itemName = it.name.trim(), quantity = it.qty,
-                                        unitPrice = it.unitPrice, date = receiptDate,
+                            val entries = try {
+                                enabled.map { item ->
+                                    val total = Math.multiplyExact(item.qty.toLong(), item.unitPrice)
+                                    val transaction = Transaction(
+                                        kind = "keluar", amount = total, date = receiptDate,
+                                        categoryId = item.categoryId, walletId = wid,
+                                        note = if (storeName.isNotBlank()) storeName else "Struk",
+                                        priceItemName = item.name.trim(), priceItemQuantity = item.qty,
+                                        priceItemUnitPrice = item.unitPrice, priceItemVariant = null,
+                                        priceItemSource = "struk",
+                                        enteredBy = me?.role ?: "suami", space = settings.activeSpace
+                                    )
+                                    val price = PriceEntry(
+                                        itemKey = item.name.trim().lowercase() + "|",
+                                        itemName = item.name.trim(), quantity = item.qty,
+                                        unitPrice = item.unitPrice, date = receiptDate,
                                         source = "struk", space = settings.activeSpace,
                                         enteredBy = me?.role ?: "suami"
                                     )
-                                )
-                                if (r is AppRepository.AddResult.Ok) saved++
+                                    transaction to price
+                                }
+                            } catch (_: ArithmeticException) {
+                                vm.showMessage("Jumlah dan harga salah satu barang terlalu besar.")
+                                busy = false
+                                return@launch
                             }
-                            busy = false
-                            vm.showMessage("$saved barang sudah disimpan sebagai Uang Keluar.")
-                            onDone()
+
+                            when (val result = vm.repo.addReceiptTransactionsAtomically(entries)) {
+                                is AppRepository.AddResult.Ok -> {
+                                    busy = false
+                                    vm.showMessage("${enabled.size} barang berhasil disimpan sebagai Uang Keluar.")
+                                    onDone()
+                                }
+                                is AppRepository.AddResult.Error -> {
+                                    busy = false
+                                    vm.showMessage(result.message)
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -598,13 +639,34 @@ private fun CameraPreview(
     )
 }
 
+private const val MAX_OCR_IMAGE_DIMENSION = 2600
+
+/**
+ * Baca gambar dua tahap agar foto kamera 12–50 MP tidak langsung dimuat
+ * penuh ke heap. Batas 2600 px mempertahankan detail teks struk sekaligus
+ * menjaga konsumsi memori tetap terkendali pada perangkat RAM rendah.
+ */
 private fun loadBitmap(context: Context, uri: Uri): Bitmap? {
     return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { input ->
-            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-            BitmapFactory.decodeStream(input, null, opts)
+            BitmapFactory.decodeStream(input, null, bounds)
         }
-    } catch (e: Exception) {
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        var sampleSize = 1
+        val longestSide = maxOf(bounds.outWidth, bounds.outHeight)
+        while (longestSide / sampleSize > MAX_OCR_IMAGE_DIMENSION) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, options)
+        }
+    } catch (_: Exception) {
         null
     }
 }
@@ -617,34 +679,39 @@ private suspend fun processBitmap(
     onTotal: (Long) -> Unit
 ) {
     try {
-        // Penyedia init ML Kit dimatikan di AndroidManifest (supaya tidak jalan
-        // saat aplikasi dibuka), jadi inisialisasi dilakukan malas di sini,
-        // tepat sebelum OCR pertama dipakai.
+        // ML Kit diinisialisasi hanya saat fitur struk pertama kali dipakai.
         MlKit.initialize(context)
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-        val image = InputImage.fromBitmap(bitmap, 0)
-        val result = kotlinx.coroutines.suspendCancellableCoroutine<com.google.mlkit.vision.text.Text> { cont ->
-            recognizer.process(image)
-                .addOnSuccessListener { cont.resume(it) {} }
-                .addOnFailureListener { cont.resumeWith(Result.failure(it)) }
+            val image = InputImage.fromBitmap(bitmap, 0)
+            val result = kotlinx.coroutines.suspendCancellableCoroutine<com.google.mlkit.vision.text.Text> { cont ->
+                recognizer.process(image)
+                    .addOnSuccessListener { if (cont.isActive) cont.resume(it) {} }
+                    .addOnFailureListener { if (cont.isActive) cont.resumeWith(Result.failure(it)) }
+            }
+            val lines = result.textBlocks.flatMap { it.lines }.map { it.text }
+            onLines(lines)
+
+            val totalLine = lines.firstOrNull {
+                val normalized = it.uppercase()
+                normalized.contains("TOTAL") && !normalized.contains("SUBTOTAL")
+            }
+            totalLine?.let {
+                val num = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
+                    .replace(".", "").replace(",", "")
+                num.toLongOrNull()?.takeIf { total -> total > 0 }?.let(onTotal)
+            }
+        } catch (_: Exception) {
+            onLines(emptyList())
+        } finally {
+            recognizer.close()
         }
-        val lines = result.textBlocks.flatMap { it.lines }.map { it.text }
-        onLines(lines)
-        val totalLine = lines.firstOrNull { it.uppercase().contains("TOTAL") }
-        totalLine?.let {
-            val num = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
-                .replace(".", "").replace(",", "")
-            num.toLongOrNull()?.let { t -> onTotal(t) }
-        }
-    } catch (e: Exception) {
+    } catch (_: Exception) {
+        // ML Kit tidak tersedia / gagal diinisialisasi: jangan jatuhkan aplikasi.
         onLines(emptyList())
     } finally {
-        recognizer.close()
-    }
-    } catch (e: Exception) {
-        // MlKit.initialize / getClient gagal (mis. layanan tidak tersedia):
-        // laporkan sebagai tidak ada baris terbaca, jangan jatuhkan aplikasi.
-        onLines(emptyList())
+        // Bitmap bersifat sementara: lepaskan setelah OCR agar multi-foto
+        // tidak menumpuk beberapa gambar besar di memori.
+        if (!bitmap.isRecycled) bitmap.recycle()
     }
 }
