@@ -15,8 +15,12 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.foundation.layout.Column
@@ -48,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +82,7 @@ import id.catatan.keuangan.util.parseRupiah
 import id.catatan.keuangan.util.receiptTotalDiff
 import id.catatan.keuangan.util.safeReceiptLineSum
 import id.catatan.keuangan.util.todayIso
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.File
@@ -327,16 +333,18 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
                                         }
                                     }
                                     override fun onError(exception: ImageCaptureException) {
+                                        file.delete()
                                         status = "Gagal memotret: ${exception.message}"
                                         busy = false
                                     }
                                 }
                             )
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        enabled = !busy,
                         colors = ButtonDefaults.buttonColors(containerColor = Navy)
-                    ) { Text("Ambil Foto") }
-                    OutlinedButton(onClick = { cameraMode = false }, modifier = Modifier.weight(1f)) {
+                    ) { Text(if (busy) "Memproses..." else "Ambil Foto") }
+                    OutlinedButton(onClick = { cameraMode = false }, modifier = Modifier.weight(1f).height(48.dp), enabled = !busy) {
                         Text("Tutup Kamera")
                     }
                 }
@@ -708,30 +716,59 @@ private fun CameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    AndroidView(
-        factory = { ctx ->
-            val previewView = PreviewView(ctx)
-            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-            cameraProviderFuture.addListener({
-                val provider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also {
-                    it.setSurfaceProvider(previewView.surfaceProvider)
+    Box(modifier = modifier) {
+        AndroidView(
+            factory = { ctx ->
+                val previewView = PreviewView(ctx).apply {
+                    scaleType = PreviewView.ScaleType.FIT_CENTER
                 }
-                val capture = ImageCapture.Builder().build()
-                onCaptureReady(capture)
-                try {
-                    provider.unbindAll()
-                    provider.bindToLifecycle(
-                        lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture
-                    )
-                } catch (e: Exception) {
-                    // Kamera tidak tersedia di HP ini
-                }
-            }, ContextCompat.getMainExecutor(ctx))
-            previewView
-        },
-        modifier = modifier
-    )
+                val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                cameraProviderFuture.addListener({
+                    val provider = cameraProviderFuture.get()
+                    val preview = Preview.Builder().build().also {
+                        it.setSurfaceProvider(previewView.surfaceProvider)
+                    }
+                    // Prioritaskan detail teks struk. Decoder akan membatasi
+                    // ukuran bitmap setelah file selesai ditulis.
+                    val capture = ImageCapture.Builder()
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+                        .setJpegQuality(95)
+                        .setTargetRotation(previewView.display?.rotation ?: android.view.Surface.ROTATION_0)
+                        .build()
+                    onCaptureReady(capture)
+                    try {
+                        provider.unbindAll()
+                        provider.bindToLifecycle(
+                            lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture
+                        )
+                    } catch (_: Exception) {
+                        // Kamera tidak tersedia di HP ini.
+                    }
+                }, ContextCompat.getMainExecutor(ctx))
+                previewView
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+        // Panduan visual agar seluruh sisi kertas masuk bingkai. Overlay
+        // tidak menyimpan atau memotong foto; koreksi manual tetap menjadi
+        // fitur lanjutan.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.72f)
+                .padding(horizontal = 24.dp)
+                .border(2.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                .align(Alignment.Center)
+        )
+        Text(
+            "Masukkan seluruh tepi struk ke dalam bingkai",
+            color = Color.White,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp)
+        )
+    }
 }
 
 private const val MAX_OCR_IMAGE_DIMENSION = 2600
@@ -832,11 +869,15 @@ private suspend fun processBitmap(
             onLines(lines)
 
             guessReceiptTotal(lines)?.let(onTotal)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             onLines(emptyList())
         } finally {
             recognizer.close()
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         // ML Kit tidak tersedia / gagal diinisialisasi: jangan jatuhkan aplikasi.
         onLines(emptyList())
