@@ -319,27 +319,73 @@ fun parseReceiptLine(rawLine: String): ParsedReceiptLine? {
  *  (lotion/sampo/sabun mandi — tadinya ditebak ke Rumah Tangga/Kesehatan,
  *  sumber keluhan Vaseline 2026-12-06). */
 fun guessCategoryId(itemName: String): Int {
-    val n = itemName.lowercase()
+    val n = itemName.lowercase().trim()
     return when {
-        listOf("gas", "lpg", "elpiji").any { n.contains(it) } -> 16
-        listOf("aqua", "galon", "air minum", "le minerale", "vit", "club").any { n.contains(it) } -> 17
-        listOf("beras", "gula", "minyak", "telur", "sayur", "lauk", "ayam", "daging", "ikan",
-            "roti", "susu", "kopi", "teh", "makan", "nasi", "mie", "indomie", "buah",
-            "santan", "kecap", "saos", "bumbu", "snack", "camilan").any { n.contains(it) } -> 1
-        listOf("oli", "oil").any { n.contains(it) } -> 24
+        // Tagihan & utilitas rumah: dipisah agar tak tercampur dengan belanja.
+        listOf("token listrik", "pln", "tagihan listrik", "listrik bulanan").any { n.contains(it) } -> -1030
+        listOf("pdam", "tagihan air", "air ledeng").any { n.contains(it) } -> -1031
+        listOf("wifi rumah", "internet rumah", "indihome", "biznet", "first media", "myrepublic").any { n.contains(it) } -> -1032
+        listOf("netflix", "spotify", "youtube premium", "disney+", "prime video", "google one", "icloud").any { n.contains(it) } -> -1034
+        listOf("pulsa", "voucher telepon", "isi ulang pulsa").any { n.contains(it) } -> -1100
+        listOf("paket data", "kuota", "top up data").any { n.contains(it) } -> -1101
+
+        // Makanan: kelompok khusus mendahului fallback bahan pokok.
+        listOf("pesan antar", "gofood", "grabfood", "shopeefood", "delivery makanan").any { n.contains(it) } -> -1007
+        listOf("restoran", "rumah makan", "warung makan", "makan di luar", "katering").any { n.contains(it) } -> -1006
+        listOf("kopi", "coffee", "cafe", "kafe", "espresso", "latte").any { n.contains(it) } -> -1009
+        listOf("teh botol", "minuman", "jus ", "juice", "soda", "air mineral").any { n.contains(it) } -> -1008
+        listOf("wortel", "bayam", "kangkung", "brokoli", "tomat", "kentang", "bawang", "cabai",
+            "cabe", "apel", "jeruk", "pisang", "anggur", "pepaya", "semangka", "buah").any { n.contains(it) } -> -1001
+        listOf("ayam", "daging", "ikan", "udang", "cumi", "sosis", "bakso", "sapi", "kambing").any { n.contains(it) } -> -1002
+        listOf("ketumbar", "merica", "lada", "kunyit", "jahe", "kemiri", "ketumbar", "bumbu").any { n.contains(it) } -> -1003
+        listOf("roti", "bakery", "donat", "kue", "bolu", "pastry").any { n.contains(it) } -> -1004
+        listOf("susu", "yogurt", "keju", "mentega", "butter").any { n.contains(it) } -> -1005
+        listOf("beras", "gula", "minyak goreng", "telur", "mie", "mi instan", "indomie",
+            "santan", "kecap", "saos", "saus", "snack", "camilan").any { n.contains(it) } -> -1000
+
+        // Kendaraan: minyak/oli harus dibedakan dari bahan pangan.
+        listOf("oli", "oil", "pelumas").any { n.contains(it) } -> 24
         listOf("bengkel", "servis", "service", "ganti ban", "ban motor").any { n.contains(it) } -> 25
-        listOf("pajak", "stnk", "bpkb").any { n.contains(it) } -> 26
-        listOf("parkir", "toll", "tol ").any { n.contains(it) } -> 27
-        listOf("bensin", "pertalite", "pertamax", "solar", "ojek", "motor").any { n.contains(it) } -> 2
+        listOf("pajak kendaraan", "pajak motor", "pajak mobil", "stnk", "bpkb").any { n.contains(it) } -> 26
+        listOf("parkir", "toll", "tol ", "e-toll").any { n.contains(it) } -> 27
+        listOf("bbm mobil", "pertalite", "pertamax", "solar", "bensin", "ojek", "motor").any { n.contains(it) } -> 2
+        listOf("gas", "lpg", "elpiji").any { n.contains(it) } -> 16
+
+        // Air minum dan kebersihan rumah.
+        listOf("aqua", "galon", "air minum", "le minerale", "vit", "club").any { n.contains(it) } -> 17
+        listOf("laundry", "cuci kiloan", "dry clean").any { n.contains(it) } -> -1041
+        listOf("sabun cuci", "deterjen", "pembersih", "tisu", "karbol", "pemutih").any { n.contains(it) } -> -1042
+
+        // Perawatan diri dan kesehatan.
         listOf("sampo", "shampo", "lotion", "vaseline", "bedak", "parfum", "pasta gigi",
-            "odol", "sikat gigi", "sabun mandi", "sabun cair", "deodoran", "sunscreen").any { n.contains(it) } -> 28
-        listOf("sabun", "deterjen", "pembersih", "tisu").any { n.contains(it) } -> 6
-        listOf("pulsa", "kuota", "internet", "token", "listrik").any { n.contains(it) } -> 20
+            "odol", "sikat gigi", "sabun mandi", "sabun cair", "deodoran", "sunscreen",
+            "skincare", "serum", "moisturizer", "toner").any { n.contains(it) } -> 28
+        listOf("dokter gigi", "klinik gigi", "tambal gigi", "cabut gigi").any { n.contains(it) } -> -1023
+        listOf("rumah sakit", "rawat inap", "ugd").any { n.contains(it) } -> -1022
+        listOf("bpjs kesehatan", "iuran bpjs").any { n.contains(it) } -> -1027
+        listOf("vitamin", "suplemen").any { n.contains(it) } -> -1026
+        listOf("obat", "apotek", "farmasi").any { n.contains(it) } -> -1021
+        listOf("dokter", "konsultasi medis", "klinik").any { n.contains(it) } -> -1020
+
+        // Anak, peliharaan, perjalanan, dan pekerjaan/usaha.
+        listOf("popok", "pampers", "diapers").any { n.contains(it) } -> -1122
+        listOf("susu bayi", "formula bayi", "mpasi").any { n.contains(it) } -> -1121
+        listOf("daycare", "pengasuh", "babysitter").any { n.contains(it) } -> -1123
+        listOf("makanan kucing", "makanan anjing", "pakan hewan", "pasir kucing").any { n.contains(it) } -> -1161
+        listOf("dokter hewan", "klinik hewan", "vaksin hewan").any { n.contains(it) } -> -1162
+        listOf("tiket pesawat", "airline", "boarding pass").any { n.contains(it) } -> -1131
+        listOf("hotel", "penginapan", "homestay", "guest house").any { n.contains(it) } -> -1133
+        listOf("bahan baku", "stok barang", "barang dagangan").any { n.contains(it) } -> -1141
+        listOf("ongkir", "jasa kirim", "logistik", "ekspedisi").any { n.contains(it) } -> -1145
+        listOf("iklan", "ads", "promosi").any { n.contains(it) } -> -1144
+        listOf("admin bank", "biaya admin", "biaya transfer").any { n.contains(it) } -> -1171
+
+        // Kategori umum yang tetap dipakai untuk struk sederhana.
         listOf("rokok", "kretek", "filter").any { n.contains(it) } -> 19
         listOf("jajan", "coklat", "permen", "es krim", "ciki").any { n.contains(it) } -> 18
-        listOf("obat", "vitamin", "dokter", "apotek").any { n.contains(it) } -> 4
         listOf("baju", "celana", "kaos", "sepatu", "sandal").any { n.contains(it) } -> 9
-        else -> 3 // Belanja
+        listOf("sabun", "deterjen", "pembersih", "tisu").any { n.contains(it) } -> 6
+        else -> 3 // Belanja; pengguna tetap dapat mengoreksi sebelum disimpan.
     }
 }
 
