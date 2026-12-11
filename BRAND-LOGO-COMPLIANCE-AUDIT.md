@@ -209,3 +209,27 @@ The following are current source leads; they do not, by themselves, mean the APK
 6. For providers whose official assets are not available/approved, use a neutral generic icon plus their visible text name—not a fake logo or a third-party icon.
 
 This is an asset governance and UX specification, not legal advice or a statement that any third-party mark is licensed for redistribution.
+
+
+---
+
+## 8. Runtime implementation status — 2026-12-11
+
+The current APK implementation is deliberately stricter than the initial inventory:
+
+- `Theme.kt` now uses an explicit generated-resource map rather than dynamic `getIdentifier`, so missing assets cannot silently resolve under a different package name.
+- Only four first-party/product icons are mapped at runtime: Spotify, Netflix, YouTube Premium and Google One.
+- BCA, Bank Jago, GoPay and ShopeePay assets are no longer present in `app/src/main/res/drawable`; their provenance/source files remain under `brand-assets/` for reference. Unsupported providers display a neutral generic institution icon with the provider's visible name.
+- Brand-coloured initials are no longer used as a substitute for official logos.
+- The UI preserves the image aspect ratio using `ContentScale.Fit`.
+
+### Newly verified changes
+
+1. **BCA:** BCA's live Brand Assets page says its assets are limited to media publication, prohibits modifications, and requires written approval for commercial copying/distribution. Until the intended APK distribution/use is confirmed and the required approval exists, the runtime uses a generic bank icon. Source: https://www.bca.co.id/id/tentang-bca/media-riset/pressroom/brand-assets
+2. **Bank Jago:** Bank Jago announced its new visual identity on **11 June 2026**. The old Play Store-derived image in the APK is stale and has been removed. Use the current official combination mark from https://www.jago.com/id/media-center/media-assets (the page exposes https://www.jago.com/images/brand/logo-jago-yellow-re.svg); verify clear space, contrast and exact screen-size rules before adding it.
+3. **ShopeePay:** its official guidelines distinguish its standard wallet identity (wallet icon + “Pay” logotype) from an Acceptance Mark. The old project asset is an Acceptance Mark and is not appropriate as a generic wallet logo; it is now held out of the APK. Source: https://product.shopeepay.co.id/products/brand-guidelines
+4. **GoPay:** the source media kit stays archived, but the image is not rendered until the project’s approval condition is resolved.
+
+### Release rule
+
+A brand asset is not marked “approved for release” merely because it came from an official website. The source, exact logo variant, intended context, current version, licence/permission, minimum size and clear space must all be recorded. A neutral icon plus the provider name is the deliberate fallback.
