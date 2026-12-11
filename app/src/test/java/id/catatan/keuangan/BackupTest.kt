@@ -83,6 +83,23 @@ class BackupTest {
     }
 
     @Test
+    fun parseV4_preservesDebtPaymentHistory() {
+        val v4 = syntheticV3
+            .replace("\\"version\\": 3", "\\"version\\": 4")
+            .replace("\\"debts\\": [],", "\\"debts\\": [{\\"id\\": 7, \\"kind\\": \\"utang\\", \\"personName\\": \\"Teman Uji\\", \\"amount\\": 300000, \\"paidAmount\\": 100000, \\"space\\": \\"bersama\\"}],")
+            .replace("\\"bills\\": [],", "\\"debtPayments\\": [{\\"id\\": 9, \\"debtId\\": 7, \\"amount\\": 100000, \\"date\\": \\"2026-12-03\\", \\"transactionId\\": 3}],\\n      \\"bills\\": [],")
+
+        assertTrue(BackupCodec.validateRaw(v4).isSuccess)
+        val dto = BackupCodec.parse(v4)
+        assertEquals(4, dto.version)
+        assertEquals(1, dto.debtPayments.size)
+        assertEquals(7L, dto.debtPayments[0].debtId)
+        assertEquals(100000L, dto.debtPayments[0].amount)
+        val roundTrip = BackupCodec.parse(BackupCodec.encode(dto))
+        assertEquals(dto.debtPayments, roundTrip.debtPayments)
+    }
+
+    @Test
     fun validate_rejectsForeignFile() {
         val foreign = """{"name": "bukan cadangan", "data": [1, 2, 3]}"""
         val result = BackupCodec.validateRaw(foreign)
