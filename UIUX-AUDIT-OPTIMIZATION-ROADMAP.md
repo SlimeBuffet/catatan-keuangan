@@ -402,3 +402,34 @@ The following sources are implementation/design references, not a mandate to cop
 ### Important note
 
 This document is the product/UX worklist for the next APK implementation phase. It does not certify the present APK visually, functionally or legally. Implement the P0 items, produce screenshots and device evidence, then repeat the audit against the built APK.
+
+
+---
+
+## 12. Source implementation status — 2026-12-11
+
+Audit findings have now been converted into source changes on `fix/financial-core-hardening`. This section separates implemented work from work that still needs an emulator/device pass.
+
+### Implemented
+
+1. **Lifecycle-aware state collection:** the main navigation, Home, Budget, Bills, Reports, Settings, transaction forms, Category management and Receipt screens now use `collectAsStateWithLifecycle` (including initial-value collectors). Flows are collected in alignment with the screen lifecycle instead of remaining active when a screen is stopped.
+2. **Receipt category selection:** each receipt line uses a compact searchable category picker. The former long horizontal row of every category has been removed; the picker displays parent context and supports search by parent or child label.
+3. **Receipt review safety:** unknown item descriptions map to the explicit `Perlu Ditinjau` state. The save action blocks until every enabled line has a real expense category selected.
+4. **Brand fallbacks:** brand rendering uses an explicit resource registry. Missing/unapproved/outdated brands display a neutral institution icon and visible provider name; brand-coloured initials are not presented as logo substitutes.
+5. **Category backfill:** built-in categories are seeded transactionally and idempotently. Existing transaction IDs, built-in IDs 1–28 and positive custom category IDs are preserved.
+
+### Visual verification and remaining work
+
+The code review above is not a substitute for visual inspection on actual devices. The following are still release-gate items:
+
+- Exercise navigation/back stack on a small phone (360dp width), a large phone, landscape, split-screen and large font scale.
+- Verify edge-to-edge content, status/navigation bars, IME/keyboard and bottom controls on Android 15/16 targets.
+- Walk through TalkBack focus order, semantics labels, disabled/loading states, 48dp target sizes and 4.5:1 text contrast in every primary screen.
+- Capture before/after screenshots for Home, transaction editor, budget, bills, debts, wish goals, reports and settings; review clipping, scroll traps, truncation and dense number formatting.
+- Measure first-frame, screen transition and report rendering performance on a physical mid-range device.
+- Verify process death/state restoration on transaction and receipt forms.
+- Run the end-to-end receipt batch tests and manual physical-device camera/photo-picker walkthrough.
+
+### Release decision
+
+Lifecycle-aware collection and the Receipt category selector are implemented source changes. A full redesign of every screen, screenshot-based visual regression, TalkBack walkthrough and physical-device performance test are **not yet complete**. Do not label the APK production-ready until those release gates pass.
