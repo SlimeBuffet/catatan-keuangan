@@ -118,7 +118,7 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
     val withBudget = budgets.mapNotNull { b -> keluarCats.firstOrNull { it.id == b.categoryId }?.let { it to b } }
     // P2-13: "Belum ada batas" menghormati filter pemilik — kategori yang
     // sudah punya batas untuk pemilik lain TIDAK muncul sebagai "belum ada".
-    val withoutBudget = id.catatan.keuangan.data.orderedCategoriesForPicker(
+    val withoutBudget = id.catatan.keuangan.data.broadCategoriesForPicker(
         keluarCats.filter { c ->
             when (ownerFilter) {
                 "semua" -> budgets.none { it.categoryId == c.id }

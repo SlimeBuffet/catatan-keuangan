@@ -3,6 +3,7 @@ package id.catatan.keuangan
 import id.catatan.keuangan.data.Category
 import id.catatan.keuangan.data.SeedCategories
 import id.catatan.keuangan.data.SubcategoryIds
+import id.catatan.keuangan.data.broadCategoriesForPicker
 import id.catatan.keuangan.data.childCategoryIds
 import id.catatan.keuangan.data.computeBuiltinBackfill
 import id.catatan.keuangan.data.orderedCategoriesForPicker
@@ -131,6 +132,17 @@ class SubcategoryTest {
     }
 
     @Test
+    fun broadPickerShowsOnlyTopLevelGroups() {
+        val all = SeedCategories.all + CompleteCategoryTaxonomy.additions
+        val options = broadCategoriesForPicker(all, "keluar")
+        assertTrue(options.any { it.name == "Makan & Minum" })
+        assertTrue(options.any { it.name == "Rokok" })
+        assertTrue(options.any { it.name == "Anak & Keluarga" })
+        assertTrue(options.none { it.name == "Oli" || it.name == "Servis" || it.name == "Bahan Pokok" })
+        assertTrue(options.all { it.parentId == null })
+    }
+
+    @Test
     fun topLevel_childResolvesToParent() {
         val byId = SeedCategories.all.associateBy { it.id }
         val oli = byId[SubcategoryIds.OLI]!!
@@ -148,14 +160,14 @@ class SubcategoryTest {
 
     @Test
     fun guess_motorChildren() {
-        assertEquals(24, guessCategoryId("Oli Mesin 10W-40"))
-        assertEquals(25, guessCategoryId("Bengkel Motor Jaya"))
-        assertEquals(25, guessCategoryId("Servis Rutin"))
-        assertEquals(26, guessCategoryId("Pajak STNK Tahunan"))
-        assertEquals(27, guessCategoryId("Parkir Mall"))
-        assertEquals(27, guessCategoryId("Tol Jagorawi"))
-        assertEquals(2, guessCategoryId("Pertalite 2L"))
-        assertEquals(2, guessCategoryId("Bensin Eceran"))
+        assertEquals(23, guessCategoryId("Oli Mesin 10W-40"))
+        assertEquals(23, guessCategoryId("Bengkel Motor Jaya"))
+        assertEquals(23, guessCategoryId("Servis Rutin"))
+        assertEquals(23, guessCategoryId("Pajak STNK Tahunan"))
+        assertEquals(23, guessCategoryId("Parkir Mall"))
+        assertEquals(23, guessCategoryId("Tol Jagorawi"))
+        assertEquals(23, guessCategoryId("Pertalite 2L"))
+        assertEquals(23, guessCategoryId("Bensin Eceran"))
     }
 
     @Test
@@ -167,16 +179,17 @@ class SubcategoryTest {
         assertEquals(28, guessCategoryId("Sabun Mandi Lifebuoy"))
         assertEquals(28, guessCategoryId("Pasta Gigi Pepsodent"))
         // Sabun CUCI tetap Rumah Tangga.
-        assertEquals(-1042, guessCategoryId("Sabun Cuci Piring"))
-        assertEquals(-1042, guessCategoryId("Deterjen Rinso"))
+        assertEquals(6, guessCategoryId("Sabun Cuci Piring"))
+        assertEquals(6, guessCategoryId("Deterjen Rinso"))
     }
 
     @Test
     fun guess_basicsStillWork() {
         assertEquals(16, guessCategoryId("Gas LPG 3kg"))
         assertEquals(17, guessCategoryId("Aqua Galon"))
-        assertEquals(-1000, guessCategoryId("Beras 5kg"))
+        assertEquals(1, guessCategoryId("Beras 5kg"))
         assertEquals(19, guessCategoryId("Rokok Gudang Garam"))
+        assertEquals(-1300, guessCategoryId("Gudang Garam"))
         assertEquals(-1002, guessCategoryId("Udang Segar"))
         assertEquals(-1300, guessCategoryId("Barang Tidak Dikenal Xyz"))
     }

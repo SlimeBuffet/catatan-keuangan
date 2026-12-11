@@ -1,5 +1,6 @@
 package id.catatan.keuangan.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.catatan.keuangan.data.AppRepository
 import id.catatan.keuangan.data.Transaction
-import id.catatan.keuangan.data.orderedCategoriesForPicker
+import id.catatan.keuangan.data.broadCategoriesForPicker
 import id.catatan.keuangan.util.budgetRemaining
 import id.catatan.keuangan.util.dateDisplay
 import id.catatan.keuangan.util.formatRupiah
@@ -93,6 +94,8 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
     var overBudget by remember { mutableStateOf<Triple<Long, Long, Long>?>(null) } // catId, limit, spentSetelah
     var pendingSave by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showAddCategory by remember { mutableStateOf(false) }
+    var showCategoryPicker by remember { mutableStateOf(false) }
+    var categorySearch by remember { mutableStateOf("") }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var amountError by remember { mutableStateOf<String?>(null) }
@@ -112,8 +115,12 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
         }
     }
 
-    val catsForKind = orderedCategoriesForPicker(categories, kind)
+    val catsForKind = broadCategoriesForPicker(categories, kind)
     val byId = categories.associateBy { it.id }
+    // Existing detailed categories are shown through their broad parent label.
+    val selectedCategory = byId[categoryId]?.let { current ->
+        current.parentId?.let { byId[it] } ?: current
+    } ?: catsForKind.firstOrNull()
     val visibleWallets = wallets.filter { it.space == settings.activeSpace }
     // Dompet default: pertama di ruang aktif, begitu daftar dompet tiba.
     LaunchedEffect(visibleWallets) {
@@ -283,38 +290,21 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
             SpacerH(12)
             Text("Kategori", fontWeight = FontWeight.Bold)
             SpacerH(4)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(catsForKind) { c ->
-                    val parent = c.parentId?.let { byId[it] }
-                    FilterChip(
-                        selected = categoryId == c.id,
-                        onClick = { categoryId = c.id },
-                        label = { Text(if (parent != null) "${parent.name} › ${c.name}" else c.name) },
-                        leadingIcon = {
-                            androidx.compose.material3.Icon(
-                                imageVector = categoryIcon(c.icon),
-                                contentDescription = null
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = BiruMuda, selectedLabelColor = Navy)
-                    )
+            OutlinedButton(
+                onClick = { categorySearch = ""; showCategoryPicker = true },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                enabled = !saving
+            ) {
+                if (selectedCategory != null) {
+                    CategoryIconChip(selectedCategory.icon, selectedCategory.color, 32)
+                    Spacer(Modifier.width(10.dp))
                 }
-                // Tambah kategori sendiri — langsung dari form, tanpa pindah layar.
-                item {
-                    FilterChip(
-                        selected = false,
-                        onClick = { showAddCategory = true },
-                        label = { Text("+ Tambah Kategori") },
-                        leadingIcon = {
-                            androidx.compose.material3.Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = null
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = BiruMuda, selectedLabelColor = Navy)
-                    )
-                }
+                Text(selectedCategory?.name ?: "Pilih kategori")
             }
+            TextButton(
+                onClick = { showAddCategory = true },
+                enabled = !saving
+            ) { Text("+ Tambah kategori") }
             if (showAddCategory) {
                 AddCategoryDialog(
                     vm = vm,
@@ -406,6 +396,55 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
             }
             SpacerH(24)
         }
+    }
+
+    if (showCategoryPicker) {
+        val query = categorySearch.trim()
+        val filteredCategories = catsForKind.filter {
+            query.isBlank() || it.name.contains(query, ignoreCase = true)
+        }
+        AlertDialog(
+            onDismissRequest = { showCategoryPicker = false },
+            title = { Text("Pilih kategori") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = categorySearch,
+                        onValueChange = { categorySearch = it },
+                        label = { Text("Cari kategori") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SpacerH(8)
+                    if (filteredCategories.isEmpty()) {
+                        Text("Kategori tidak ditemukan. Coba kata lain atau tambah kategori baru.")
+                    } else {
+                        LazyColumn(modifier = Modifier.height(320.dp)) {
+                            items(filteredCategories, key = { it.id }) { category ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            categoryId = category.id
+                                            showCategoryPicker = false
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CategoryIconChip(category.icon, category.color, 36)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(category.name, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCategoryPicker = false }) { Text("Tutup") }
+            },
+            shape = DialogShape
+        )
     }
 
     if (showDeleteConfirm && isEditing) {
@@ -517,6 +556,6 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
 
 /** Kategori pertama dari satu jenis (pemilih berkelompok) — dipakai saat ganti jenis. */
 private fun catsForKindFor(kind: String, categories: List<id.catatan.keuangan.data.Category>): Long {
-    val ordered = orderedCategoriesForPicker(categories, kind)
+    val ordered = broadCategoriesForPicker(categories, kind)
     return ordered.firstOrNull()?.id ?: if (kind == "masuk") 11L else 1L
 }

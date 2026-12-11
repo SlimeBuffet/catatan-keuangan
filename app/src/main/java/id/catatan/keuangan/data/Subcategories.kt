@@ -100,6 +100,21 @@ fun computeBuiltinBackfill(existing: List<Category>): List<Category> {
     return inserts
 }
 
+/**
+ * Everyday category choices: expose only broad parent categories.
+ *
+ * Detailed child rows remain in Room so historical transactions and backups
+ * stay compatible, but routine entry should not overwhelm users with them.
+ * A custom category without a valid parent remains visible as a top-level item.
+ */
+fun broadCategoriesForPicker(cats: List<Category>, kind: String): List<Category> {
+    val ofKind = cats.filter { it.kind == kind }
+    val byId = ofKind.associateBy { it.id }
+    return ofKind
+        .filter { it.parentId == null || byId[it.parentId] == null }
+        .sortedBy { it.id }
+}
+
 /** Apakah satu warna hex tergolong ungu (untuk test anti-ungu P0-1). */
 fun isPurpleHex(hex: String): Boolean {
     val clean = hex.trim().removePrefix("#")

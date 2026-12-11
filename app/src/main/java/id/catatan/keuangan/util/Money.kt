@@ -347,7 +347,7 @@ private fun containsWholePhrase(text: String, phrase: String): Boolean {
     return false
 }
 
-/** Tebak kategori dari nama barang (dipakai Foto Struk + saran kategori).
+/** Tebak kelompok pengeluaran umum dari nama barang (dipakai Foto Struk + saran kategori).
  *  Code 6: mengenal anak Motor (oli → Oli, servis/bengkel → Servis,
  *  pajak/STNK → Pajak & STNK, parkir/tol → Parkir & Tol) dan Perawatan Diri
  *  (lotion/sampo/sabun mandi — tadinya ditebak ke Rumah Tangga/Kesehatan,

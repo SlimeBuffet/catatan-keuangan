@@ -69,7 +69,7 @@ import id.catatan.keuangan.data.AppRepository
 import id.catatan.keuangan.data.CompleteCategoryTaxonomy
 import id.catatan.keuangan.data.PriceEntry
 import id.catatan.keuangan.data.Transaction
-import id.catatan.keuangan.data.orderedCategoriesForPicker
+import id.catatan.keuangan.data.broadCategoriesForPicker
 import id.catatan.keuangan.util.dateDisplay
 import id.catatan.keuangan.util.formatRupiah
 import id.catatan.keuangan.util.formatRupiahTyping
@@ -141,7 +141,7 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
     var categoryPickerIndex by remember { mutableStateOf<Int?>(null) }
     var categorySearch by remember { mutableStateOf("") }
     val categoryOptions = remember(categories) {
-        orderedCategoriesForPicker(categories, "keluar")
+        broadCategoriesForPicker(categories, "keluar")
     }
     val enabledItems = remember(items) { items.filter { it.enabled } }
     val lineSum = remember(enabledItems) {
