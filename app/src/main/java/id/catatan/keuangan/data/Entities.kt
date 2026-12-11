@@ -359,6 +359,7 @@ interface DebtDao {
     @Insert suspend fun insert(d: Debt): Long
     @Update suspend fun update(d: Debt)
     @Query("DELETE FROM debts WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("DELETE FROM debt_payments WHERE debtId = :debtId") suspend fun deletePaymentsForDebt(debtId: Long)
     @Query("DELETE FROM debts") suspend fun deleteAll()
     @Insert suspend fun insertPayment(p: DebtPayment): Long
     @Query("SELECT * FROM debt_payments ORDER BY date, id") suspend fun allPayments(): List<DebtPayment>
@@ -376,6 +377,7 @@ interface WishDao {
     @Insert suspend fun insert(w: Wish): Long
     @Update suspend fun update(w: Wish)
     @Query("DELETE FROM wishes WHERE id = :id") suspend fun deleteById(id: Long)
+    @Query("SELECT * FROM wish_deposits WHERE wishId = :wishId ORDER BY id") suspend fun depositsForWish(wishId: Long): List<WishDeposit>
     @Query("DELETE FROM wish_deposits WHERE wishId = :wishId") suspend fun deleteDepositsForWish(wishId: Long)
     @Query("DELETE FROM wishes") suspend fun deleteAll()
     @Query("SELECT COALESCE(SUM(amount),0) FROM wish_deposits WHERE wishId = :wishId") suspend fun savedFor(wishId: Long): Long
