@@ -489,3 +489,20 @@ Do not solve this by inventing categories such as “Bayar Utang” under expens
 - [CFPB Your Money, Your Goals Toolkit](https://www.consumerfinance.gov/consumer-tools/educator-tools/your-money-your-goals/toolkit/) — supplementary household budget category checklist; adapt to Indonesian use rather than copying US-specific labels.
 
 This is a proposed comprehensive starting taxonomy, not a tax classification or formal bookkeeping chart of accounts. Final labels should be validated with real household transactions and user comprehension tests.
+
+
+---
+
+## 9. Implemented taxonomy snapshot — 2026-12-11
+
+The current branch implements **139 new category records** in `data/CategoryTaxonomy.kt`: 111 outgoing-side entries (including the explicit OCR review state) and 28 incoming-side entries, with ten added top-level groups and 129 child categories. The catalogue is seeded idempotently for both fresh installs and existing databases by `AppRepository.ensureSeeded()`. Historical IDs 1–28 and positive custom IDs are not reassigned; the additional built-ins use reserved negative IDs.
+
+The receipt category suggester now uses the expanded Indonesian synonym mapping in `guessCategoryId()`. An unknown OCR line maps to **Perlu Ditinjau**, not to a guessed “Belanja” category. The Foto Struk flow blocks saving until the user chooses a real expense category for every enabled unknown line. The searchable category dialog replaces the previous long horizontal chip row.
+
+Automated checks in `CategoryTaxonomyTest` cover unique IDs, valid icon keys, parent links, idempotent backfill, duplicate-name avoidance and preserving custom IDs. `ReceiptTest` covers common Indonesian receipt terms and the unknown-item state.
+
+### Accounting boundary retained
+
+The catalogue deliberately does not add ordinary “expense” categories for debt principal repayment or savings transfers, nor ordinary “income” categories for principal receivable recovery. Those are balance-sheet movements, not consumption/income. The current debt-payment implementation still writes its cash movement through existing generic transaction categories; that is a known reporting-model limitation and requires a dedicated transfer/principal transaction type before a complete accounting correction. Do not solve it by assigning a misleading ordinary category.
+
+The 139 records are a comprehensive household starting catalogue, not a tax code or formal accounting chart. Historical categories are not bulk-reclassified.
