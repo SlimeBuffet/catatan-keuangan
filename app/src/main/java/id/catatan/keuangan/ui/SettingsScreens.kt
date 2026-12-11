@@ -67,11 +67,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.catatan.keuangan.data.BackupCodec
+import id.catatan.keuangan.data.BackupEncryption
 import id.catatan.keuangan.data.BackupSummary
 import id.catatan.keuangan.data.exportBackup
 import id.catatan.keuangan.data.importBackup
 import id.catatan.keuangan.util.formatRupiah
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -95,9 +97,30 @@ fun PengaturanScreen(vm: AppViewModel) {
     var importSummary by remember { mutableStateOf<BackupSummary?>(null) }
     var importText by remember { mutableStateOf<String?>(null) }
     var importError by remember { mutableStateOf<String?>(null) }
+    var encryptedImportBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var showImportPassword by remember { mutableStateOf(false) }
+    var importPassword by remember { mutableStateOf("") }
+    var showExportPassword by remember { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf("") }
+    var exportPasswordConfirm by remember { mutableStateOf("") }
+    var exportPasswordError by remember { mutableStateOf<String?>(null) }
+    var pendingExportPassword by remember { mutableStateOf<String?>(null) }
     var showUnpairConfirm by remember { mutableStateOf(false) }
     var exportBusy by remember { mutableStateOf(false) }
     var importBusy by remember { mutableStateOf(false) }
+
+    fun acceptImportedBackupText(text: String) {
+        BackupCodec.validateRaw(text).fold(
+            onSuccess = { summary ->
+                importSummary = summary
+                importText = text
+                importError = null
+            },
+            onFailure = { error ->
+                importError = error.message ?: "File cadangan tidak bisa dibaca."
+            }
+        )
+    }
 
     // Versi aplikasi dari PackageInfo — bukan hardcode "v1.0.0".
     val appVersion = remember {
@@ -111,18 +134,31 @@ fun PengaturanScreen(vm: AppViewModel) {
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
+        ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        if (uri != null) {
+        val password = pendingExportPassword
+        pendingExportPassword = null
+        if (uri != null && password != null) {
             exportBusy = true
             scope.launch {
                 try {
                     val dto = exportBackup(vm.repo)
-                    val text = BackupCodec.encode(dto)
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                    vm.showMessage("Salinan data sudah disimpan. Simpan file ini baik-baik.")
+                    val plainBytes = BackupCodec.encode(dto).toByteArray(Charsets.UTF_8)
+                    val passwordChars = password.toCharArray()
+                    val encrypted = try {
+                        BackupEncryption.encrypt(plainBytes, passwordChars)
+                    } finally {
+                        passwordChars.fill(Char.MIN_VALUE)
+                    }
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Lokasi file tidak bisa ditulis.")
+                    output.use {
+                        it.write(encrypted)
+                        it.flush()
+                    }
+                    vm.showMessage("Cadangan terenkripsi sudah disimpan. Kata sandinya tidak disimpan aplikasi.")
                 } catch (e: Exception) {
-                    vm.showMessage("Gagal menyimpan salinan: ${e.message}")
+                    vm.showMessage("Gagal menyimpan cadangan: ${e.message}")
                 } finally {
                     exportBusy = false
                 }
@@ -136,19 +172,19 @@ fun PengaturanScreen(vm: AppViewModel) {
             importBusy = true
             scope.launch {
                 try {
-                    val text = context.contentResolver.openInputStream(uri)?.use {
-                        it.readBytes().toString(Charsets.UTF_8)
-                    } ?: ""
-                    val result = BackupCodec.validateRaw(text)
-                    result.fold(
-                        onSuccess = { summary ->
-                            importSummary = summary
-                            importText = text
-                        },
-                        onFailure = { e -> importError = e.message ?: "File tidak bisa dibaca." }
-                    )
+                    val input = context.contentResolver.openInputStream(uri)
+                        ?: throw IOException("File tidak bisa dibuka.")
+                    val bytes = input.use { BackupEncryption.readBounded(it) }
+                    if (BackupEncryption.isEncrypted(bytes)) {
+                        encryptedImportBytes = bytes
+                        importPassword = ""
+                        showImportPassword = true
+                    } else {
+                        // File JSON v1–v4 lama tetap dapat dipulihkan.
+                        acceptImportedBackupText(String(bytes, Charsets.UTF_8))
+                    }
                 } catch (e: Exception) {
-                    importError = "File tidak bisa dibaca: ${e.message}"
+                    importError = e.message ?: "File tidak bisa dibaca."
                 } finally {
                     importBusy = false
                 }
@@ -283,7 +319,7 @@ fun PengaturanScreen(vm: AppViewModel) {
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        "Salin Data menyimpan semua catatan ke satu file. Pulihkan Data mengganti semua data di HP ini dengan isi file — file yang bukan cadangan aplikasi ini ditolak.",
+                        "Salin Data membuat file cadangan terenkripsi dengan kata sandi pilihanmu. Pulihkan Data mengganti data di HP ini; file JSON cadangan lama juga masih bisa dibuka.",
                         fontSize = 13.sp, color = AbuTeks
                     )
                     SpacerH(8)
@@ -291,7 +327,7 @@ fun PengaturanScreen(vm: AppViewModel) {
                         Button(
                             onClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale("id")).format(Date())
-                                exportLauncher.launch("catatan-keuangan-$stamp.json")
+                                showExportPassword = true
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Navy),
                             modifier = Modifier.weight(1f).height(48.dp),
@@ -305,7 +341,7 @@ fun PengaturanScreen(vm: AppViewModel) {
                             Text("Salin Data")
                         }
                         OutlinedButton(
-                            onClick = { importLauncher.launch(arrayOf("application/json")) },
+                            onClick = { importLauncher.launch(arrayOf("*/*")) },
                             modifier = Modifier.weight(1f).height(48.dp),
                             enabled = !exportBusy && !importBusy,
                             shape = ButtonShape
@@ -553,6 +589,140 @@ fun PengaturanScreen(vm: AppViewModel) {
         )
     }
 
+    if (showExportPassword) {
+        AlertDialog(
+            onDismissRequest = {
+                showExportPassword = false
+                exportPassword = ""
+                exportPasswordConfirm = ""
+                exportPasswordError = null
+            },
+            title = { Text("Lindungi cadangan") },
+            text = {
+                Column {
+                    Text("Buat kata sandi minimal 8 karakter. Kata sandi ini tidak disimpan aplikasi dan tidak bisa dipulihkan bila terlupa.")
+                    SpacerH(8)
+                    OutlinedTextField(
+                        value = exportPassword,
+                        onValueChange = { exportPassword = it.take(128); exportPasswordError = null },
+                        label = { Text("Kata sandi cadangan") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = exportPasswordError != null
+                    )
+                    SpacerH(8)
+                    OutlinedTextField(
+                        value = exportPasswordConfirm,
+                        onValueChange = { exportPasswordConfirm = it.take(128); exportPasswordError = null },
+                        label = { Text("Ulangi kata sandi") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = exportPasswordError != null
+                    )
+                    if (exportPasswordError != null) {
+                        SpacerH(8)
+                        Text(exportPasswordError!!, color = Merah, fontSize = 13.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        when {
+                            exportPassword.length < BackupEncryption.MIN_PASSWORD_LENGTH ->
+                                exportPasswordError = "Kata sandi minimal 8 karakter."
+                            exportPassword != exportPasswordConfirm ->
+                                exportPasswordError = "Ulangan kata sandi belum sama."
+                            else -> {
+                                pendingExportPassword = exportPassword
+                                exportPassword = ""
+                                exportPasswordConfirm = ""
+                                exportPasswordError = null
+                                showExportPassword = false
+                                val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale("id")).format(Date())
+                                exportLauncher.launch("catatan-keuangan-$stamp.ckbackup")
+                            }
+                        }
+                    },
+                    enabled = exportPassword.length >= BackupEncryption.MIN_PASSWORD_LENGTH &&
+                        exportPassword == exportPasswordConfirm,
+                    colors = ButtonDefaults.buttonColors(containerColor = Navy)
+                ) { Text("Lanjutkan") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showExportPassword = false
+                    exportPassword = ""
+                    exportPasswordConfirm = ""
+                    exportPasswordError = null
+                }) { Text("Batalkan") }
+            },
+            shape = DialogShape
+        )
+    }
+
+    if (showImportPassword && encryptedImportBytes != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showImportPassword = false
+                encryptedImportBytes = null
+                importPassword = ""
+            },
+            title = { Text("Buka cadangan") },
+            text = {
+                Column {
+                    Text("Masukkan kata sandi yang dibuat saat cadangan ini disimpan.")
+                    SpacerH(8)
+                    OutlinedTextField(
+                        value = importPassword,
+                        onValueChange = { importPassword = it.take(128) },
+                        label = { Text("Kata sandi cadangan") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val encryptedBytes = encryptedImportBytes ?: return@Button
+                        val passwordChars = importPassword.toCharArray()
+                        importPassword = ""
+                        showImportPassword = false
+                        importBusy = true
+                        scope.launch {
+                            try {
+                                val plainBytes = BackupEncryption.decrypt(encryptedBytes, passwordChars)
+                                acceptImportedBackupText(String(plainBytes, Charsets.UTF_8))
+                            } catch (e: Exception) {
+                                importError = e.message ?: "Kata sandi salah atau file cadangan rusak."
+                            } finally {
+                                encryptedImportBytes = null
+                                importBusy = false
+                            }
+                        }
+                    },
+                    enabled = importPassword.length >= BackupEncryption.MIN_PASSWORD_LENGTH,
+                    colors = ButtonDefaults.buttonColors(containerColor = Navy)
+                ) { Text("Buka Cadangan") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showImportPassword = false
+                    encryptedImportBytes = null
+                    importPassword = ""
+                }) { Text("Batalkan") }
+            },
+            shape = DialogShape
+        )
+    }
+
     if (importSummary != null && importText != null) {
         val s = importSummary!!
         AlertDialog(
@@ -602,9 +772,7 @@ fun PengaturanScreen(vm: AppViewModel) {
                     Text(importError!!)
                     SpacerH(8)
                     Text(
-                        "Pastikan file ini adalah file cadangan dari aplikasi ini (dibuat lewat Pengaturan → Salin Data). " +
-                            "File lain — mis. foto, PDF, atau cadangan aplikasi lain — tidak bisa dipulihkan. " +
-                            "Kalau file cadanganmu hilang, data lama tidak bisa dikembalikan.",
+                        "Pilih file .ckbackup dari Salin Data atau file JSON cadangan lama v1–v4. File lain — mis. foto, PDF, atau cadangan aplikasi lain — tidak bisa dipulihkan.",
                         fontSize = 13.sp, color = AbuTeks
                     )
                 }
@@ -1060,8 +1228,8 @@ fun LoginScreen(vm: AppViewModel, onRegister: (() -> Unit)? = null) {
             text = {
                 Text(
                     "Aplikasi ini tidak punya server, jadi kata sandi tidak bisa direset lewat email.\n\n" +
-                    "Kalau kamu punya file cadangan (Salin Data): hapus data aplikasi ini, daftar lagi dengan email baru, lalu buka Pengaturan → Pulihkan Data — semua catatan dan kata sandi lamamu kembali.\n\n" +
-                    "Kalau tidak punya cadangan, datanya tidak bisa dikembalikan. Mulai dari awal berarti daftar akun baru dan catatan lama hilang."
+                    "Kalau kamu punya file .ckbackup atau JSON cadangan lama: masuk ke aplikasi, lalu buka Pengaturan → Pulihkan Data. Catatan dan data keuangan akan kembali. Kata sandi dan PIN lama tidak disimpan dalam cadangan; profil yang sedang dipakai akan mempertahankan kredensial akun di HP ini, sedangkan profil pasangan perlu membuat kredensial baru.\n\n" +
+                    "Untuk file .ckbackup, kamu harus ingat kata sandi cadangannya. Kalau kata sandi itu terlupa, isi file tidak bisa dibuka. Tanpa file cadangan, data lama tidak bisa dikembalikan."
                 )
             },
             confirmButton = { TextButton(onClick = { showForgot = false }) { Text("Mengerti") } },

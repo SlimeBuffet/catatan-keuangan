@@ -1,91 +1,58 @@
 # VERIFICATION.md — Catatan Keuangan Android
 
-Tanggal: 2026-12-11.
+Tanggal pembaruan: 12 Desember 2026.
 Repository: `SlimeBuffet/catatan-keuangan`.
-Branch: `fix/financial-core-hardening`.
+Branch kerja: `fix/financial-core-hardening`.
+Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan lulus produksi.** Source, aset, dokumentasi, test suite, Gradle Wrapper, dan GitHub Actions sudah berada di branch kerja. Perbaikan kode sudah masuk Pull Request #1. Namun, CI untuk commit kode terbaru masih berjalan saat pemeriksaan terakhir dan belum ada hasil PASS yang dapat diklaim. Uji pada perangkat Android fisik juga belum dilakukan.
+**Belum dinyatakan lulus produksi.** Unit test, APK debug dan lint harus lulus pada HEAD terbaru. Pengujian perangkat fisik, TalkBack, upgrade database nyata, restore end-to-end dan pengukuran performa juga belum dilakukan.
 
-Commit kode terbaru saat pemeriksaan:
-`88193dc1ec75cfe350e431a1180467354112903a`.
+Jangan memakai hasil run dari SHA lama yang dibatalkan atau diganti untuk menyatakan HEAD terbaru lulus. Link CI yang terpasang pada status PR adalah acuan terkini.
 
-GitHub Actions yang memeriksa commit tersebut:
-- [Push run #48750029542](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48750029542) — `in_progress`.
-- [PR run #48750039086](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48750039086) — `in_progress`.
+## 2. Perbaikan pada siklus audit
 
-Hasil harus diperiksa lagi pada HEAD setelah semua commit selesai. Run dari SHA lama yang dibatalkan atau gagal tidak membuktikan hasil commit terbaru.
+- Default category test untuk OCR struk memakai kategori seeded yang valid; negative cases memeriksa pesan penolakan spesifik.
+- Navigasi dikembalikan ke drawer kiri sesuai keputusan terkunci dalam `PRODUCT.md`; bottom navigation dan rail tidak dipertahankan.
+- Beranda memakai “Sisa bulan ini” untuk Masuk bulan berjalan dikurangi Keluar bulan berjalan; itu bukan proyeksi dan bukan total saldo dompet.
+- Ekspor backup baru memakai envelope `.ckbackup` AES-256-GCM dengan kunci PBKDF2-HMAC-SHA256. JSON v1–v4 lama tetap dapat diimpor.
+- Restore mempertahankan kredensial akun lokal yang sedang login dan memasangkannya dengan profil hasil restore yang cocok; password/PIN tidak pernah diekspor.
+- Pembacaan file backup dibatasi 32 MiB. File yang terlalu besar atau lokasi output yang tidak dapat dibuka harus menghasilkan error.
+- Room schema export diaktifkan melalui KSP dan snapshot schema dikumpulkan sebagai artifact CI. Database version tidak dinaikkan.
+- Workflow PR berjalan melalui event `pull_request`; push verification tetap pada `main` agar tidak ada dua run pada branch PR.
 
-## 2. Perubahan yang sudah diimplementasikan
+## 3. Bukti yang wajib sebelum release
 
-- Snapshot source upstream disalin beserta resource, font, aset brand, dokumentasi, dan tes.
-- Pembayaran tagihan, pembayaran utang/piutang, mutasi saldo, dan setoran tabungan berjalan dalam transaksi Room yang atomik.
-- Pembayaran tagihan ganda ditolak; pembatalan pembayaran memulihkan saldo, catatan transaksi, dan status tagihan.
-- Pembayaran utang dibatasi sampai sisa kewajiban; ruang/dompet divalidasi.
-- Menghapus target tabungan mengembalikan setoran ke dompet asal.
-- Batas belanja disimpan dan dihapus dengan lingkup kategori/bulan/pemilik/ruang yang benar. Pengeluaran, rollover, dan saran dihitung per record batas/ruang agar kategori sama di ruang berbeda tidak saling menimpa.
-- PBKDF2-HMAC-SHA256 dipakai untuk hash password/PIN baru; hash salted SHA-256 lama masih bisa diverifikasi untuk migrasi.
-- Android Auto Backup dinonaktifkan dan izin jaringan aplikasi dihapus dari manifest.
-- Backup JSON v4 mempertahankan histori pembayaran utang; password/PIN tidak diekspor.
-- Gradle Wrapper 9.9.3 tersedia untuk Windows dan Linux/macOS, dengan checksum SHA-256 distribusi resmi.
-- GitHub Actions memeriksa unit test, build APK debug, dan Android lint.
+| Area | Bukti wajib |
+|---|---|
+| Unit test | GitHub Actions unit tests PASS pada HEAD |
+| Build | `:app:assembleDebug` PASS pada HEAD |
+| Lint | `:app:lintDebug` PASS pada HEAD; temuan tersisa ditinjau |
+| Backup encryption | Tes round-trip, wrong password, ciphertext tampering PASS |
+| Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
+| Room schema | Artifact berisi `app/schemas/2.json` |
+| Database migration | Snapshot v1/v2 terversi di repository dan migration test lulus sebelum versi DB dinaikkan |
+| UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
+| Accessibility | TalkBack, font scale 1.0/1.3/1.5, target sentuh dan kontras |
+| Device | Kamera/OCR, restore backup, upgrade dari instalasi lama pada perangkat |
+| Performance | Cold start, navigasi, daftar transaksi panjang; Macrobenchmark/Baseline Profile |
 
-## 3. Inventaris tes
+## 4. Risiko yang tetap terbuka
 
-Inspeksi statis source menemukan 12 file test Kotlin dengan **110 deklarasi `@Test`**. Angka ini adalah jumlah tes yang dideklarasikan, bukan jumlah tes yang sudah lulus.
+- **Database Room belum dienkripsi khusus saat tersimpan.** Hash password/PIN dan enkripsi file backup tidak melindungi file SQLite aktif. Jangan mengaktifkan SQLCipher tanpa migrasi DB yang diuji dan jalur rollback.
+- Room tetap versi 2 dengan migrasi 1→2. Schema export kini aktif, tetapi snapshot v1/v2 dan migration tests harus dikomit sebelum versi DB dinaikkan.
+- Profil keluarga masih memakai nilai suami/istri, belum stable member IDs dan permission model generik.
+- Tidak ada cloud sync atau sinkronisasi antar-HP; Mode Bersama hanya mengelompokkan data pada perangkat yang sama.
+- Backup v4 menambah `debtPayments`; versi 1–3 tidak memilikinya sehingga histori lama yang tidak ada tidak dapat direkonstruksi.
+- File `.ckbackup` tidak dapat dipulihkan tanpa kata sandi yang dipilih pengguna. File JSON lama tidak terenkripsi dan harus diperlakukan sebagai data finansial sensitif.
+- CI menghasilkan APK debug, bukan APK release. Release keystore harus dikelola di luar Git.
+- Uji upgrade database dan restore end-to-end dari instalasi lama tetap wajib dilakukan pada perangkat.
 
-| Test file | Jumlah |
-|---|---:|
-| BackupTest | 18 |
-| BudgetScopeTest | 2 |
-| CategoryTest | 26 |
-| FontFallbackTest | 3 |
-| JollyLogoCrashTest | 5 |
-| JollyLogoResourceTest | 2 |
-| MoneyTest | 13 |
-| ReceiptTest | 8 |
-| RobolectricSmokeTest | 3 |
-| RoborazziSmokeTest | 1 |
-| SubcategoryTest | 14 |
-| ThemeTokensTest | 15 |
-| **Total** | **110** |
-
-`BudgetScopeTest` menguji DAO Room in-memory untuk lookup budget yang terpisah berdasarkan pemilik/ruang dan memastikan penghapusan satu scope tidak menghapus scope lainnya.
-
-## 4. Riwayat kegagalan build pada revisi lama
-
-- Pada SHA `e1ef760`, kompilasi test gagal karena `MoneyTest.kt` belum mengimpor `assertTrue` dan `assertFalse`. Import sudah ditambahkan.
-- Pada SHA `082ea648`, kompilasi gagal karena pemanggil `BudgetDao.one` lama tidak mengirim parameter `space` dan `owner`. Nilai default null sudah ditambahkan untuk kompatibilitas pemanggil tersebut.
-- Run pada revisi antara beberapa kali dibatalkan karena ada commit baru masuk sebelum pipeline selesai.
-
-Kegagalan pada revisi lama tidak boleh dianggap sebagai hasil untuk HEAD terbaru. Perbaikan baru boleh dianggap tervalidasi setelah workflow pada SHA terkini selesai sukses.
-
-## 5. Risiko yang masih terbuka
-
-- **Database Room belum dienkripsi khusus saat tersimpan.** PBKDF2 melindungi hash password/PIN; itu tidak mengenkripsi isi database.
-- Tidak ada cloud sync atau sinkronisasi antar-HP. Mode Bersama adalah pengelompokan data lokal pada perangkat yang sama.
-- Backup JSON mengandung data finansial sensitif; simpan file backup secara aman. Kredensial tidak ikut diekspor dan perlu dibuat kembali setelah restore.
-- Backup v4 menambahkan `debtPayments`. Backup versi 1–3 tidak memiliki histori tersebut sehingga histori yang tidak ada tidak dapat direkonstruksi. Kompatibilitas ekspor v4 dengan aplikasi web lama belum dibuktikan.
-- Workflow CI menghasilkan APK debug, bukan APK release. Release keystore harus dikelola di luar Git.
-- Uji kamera/OCR, upgrade database dari instalasi lama, backup/restore nyata, dan usability tetap perlu dilakukan pada perangkat Android fisik.
-
-## 6. Perintah verifikasi
-
-Linux/macOS:
+## 5. Perintah verifikasi
 
 ```bash
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
-Windows:
-
-```powershell
-gradlew.bat --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
-```
-
-Jika seluruh langkah sukses, APK debug ada pada `app/build/outputs/apk/debug/app-debug.apk` dan workflow mengunggah artifact `catatan-keuangan-debug`.
-
-## 7. Putusan
-
-Perbaikan inti sudah diimplementasikan dan disiapkan untuk ditinjau lewat Draft PR #1. Status build/test untuk HEAD terbaru, uji perangkat fisik, keamanan enkripsi data lokal, dan kompatibilitas backup lintas aplikasi belum dinyatakan lulus. **Jangan distribusikan ke pengguna sebagai aplikasi produksi hanya berdasarkan status source atau jumlah test.**
+Output APK debug: `app/build/outputs/apk/debug/app-debug.apk`.

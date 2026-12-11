@@ -92,7 +92,7 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                 onSelect = { vm.setActiveSpace(it) }
             )
             Text(
-                text = "Arus kas bersih ${monthName(month)}",
+                text = "Sisa bulan ini",
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium
             )
             // P1-10: ukuran huruf adaptif — angka besar tidak terpotong.
@@ -110,7 +110,7 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
                 fontSize = 14.sp
             )
             Text(
-                text = "Rata-rata bersih ${formatRupiah(rataRataBersihHarian)} per hari sejak awal bulan",
+                text = "Rata-rata sisa ${formatRupiah(rataRataBersihHarian)} per hari sejak awal bulan",
                 fontSize = 14.sp, color = AbuTeks
             )
             // P2-20: sisa minus dijelaskan — bukan sekadar angka merah.

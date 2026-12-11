@@ -28,8 +28,8 @@ These scores indicate estimated alignment based on source evidence only.
 | Area | Static score / 5 | Status | Key reason |
 |---|---:|---|---|
 | Visual identity and tokens | 3.5 | Partial pass | Consistent Navy/Slate/Blue foundation, Outfit/Work Sans, contrast helper and token tests; still many inline styles and text literals |
-| Navigation / IA | 3.5 | Improving | Compact uses four bottom tabs; >=600dp uses a four-destination rail; secondary modules remain in drawer |
-| Dashboard hierarchy | 3.5 | Partial pass | Money-first summary and quick actions; main metric is now explicitly labelled monthly net cash flow, with wallet balance shown separately |
+| Navigation / IA | 2.5 | Partial pass | Left drawer is retained per locked product decision; secondary pages provide a drawer shortcut, but frequent routes remain one tap behind |
+| Dashboard hierarchy | 3.5 | Partial pass | Money-first summary and quick actions; “Sisa bulan ini” is month-to-date Masuk minus Keluar, with wallet balance shown separately |
 | Transaction entry | 3.0 | Partial pass | Amount/category/wallet/date flow exists; draft state and direct DAO access remain concerns |
 | Category discovery | 3.5 | Partial pass | Transaction/receipt and budget creation now use broad searchable category selection; device/usability validation remains open |
 | Receipt OCR | 3.0 | Partial pass | Camera/gallery, on-device OCR, up to 8 images and review; no crop/perspective/confidence/durable draft |
@@ -38,7 +38,7 @@ These scores indicate estimated alignment based on source evidence only.
 | Adaptive / responsive UI | 1.5 | Needs work | No verified medium/expanded layout; no visible edge-to-edge setup in Activity and no explicit adjustResize in Manifest |
 | Architecture / state | 2.0 | Needs work | One global ViewModel; screen code can access Room DAOs; transient form/OCR state uses remember |
 | Family identity / privacy | 1.5 | Needs work | Data model and settings still hardcode husband/wife; no general role/child policy |
-| Security / data protection | 2.5 | Partial pass | PBKDF2 for new credentials, backup disabled, offline permissions removed; DB/JSON backup encryption not implemented |
+| Security / data protection | 3.0 | Partial pass | PBKDF2 credentials and AES-GCM encrypted backup exports; active Room DB remains plaintext and needs a separate migration strategy |
 | Localization / content | 1.0 | Needs work | strings.xml contains app_name only; user-facing copy mostly hardcoded in Kotlin |
 | Performance evidence | 1.5 | Needs work | No Macrobenchmark/Baseline Profile evidence or device measurements in repository |
 
@@ -57,17 +57,16 @@ These scores indicate estimated alignment based on source evidence only.
 - `MENU_ITEMS` defines 9 main destinations.
 - `MENU_LAINNYA` defines Foto Struk, Kelola Kategori and Pengaturan.
 - Compact navigation uses `ModalNavigationDrawer` with a top app bar.
-- Four high-frequency destinations (`Beranda`, `Riwayat`, `Batas`, `Laporan`) now have a persistent bottom `NavigationBar`; infrequent modules stay in the drawer.
 - Non-home pages show an Up/back button.
-- The phone bottom `NavigationBar` and a width-aware `NavigationRail` (screen width >=600dp) are implemented for the same four primary destinations. Device/tablet verification remains open.
+- `PRODUCT.md` explicitly locks navigation to a left drawer and forbids a bottom navbar. Secondary pages have a drawer shortcut while retaining the Up/back affordance.
 - Activity Manifest has no explicit `windowSoftInputMode="adjustResize"`.
 - `MainActivity.onCreate` does not visibly call `enableEdgeToEdge()`.
 
 **Assessment**
-The drawer remains useful for secondary modules, while the bottom bar removes one extra step for the four most frequent destinations. The layout is not yet adaptive to wider windows. With targetSdk 36, current Android edge-to-edge expectations make safe system-bar and IME handling a required device-test item.
+The left drawer is an explicit product decision, not an accidental omission. Improve its grouping, scroll behavior and TalkBack selection; retain the secondary-page shortcut instead of introducing a conflicting bottom navbar. With targetSdk 36, edge-to-edge and IME behavior still require device verification.
 
 **Required change**
-Compact windows use four primary destinations in the bottom bar; wider windows (>=600dp) use a NavigationRail. Next, verify actual 600–840dp and 840dp+ devices, back stack, system insets and tablet content layout. Do not add every secondary module to primary navigation.
+Retain the left drawer at all widths. Improve drawer hierarchy and selection semantics; a persistent drawer on wide screens may be evaluated only if it remains consistent with the left-navigation decision. Verify 360dp/600–840dp/840dp+ layouts, back stack and system insets on devices.
 
 ### 2.2 Dashboard and money semantics
 **File:** `app/src/main/java/id/catatan/keuangan/ui/ScreensHome.kt`
@@ -217,8 +216,9 @@ Design stable member IDs, family/workspace IDs and permission policies with a Ro
 - New credentials use PBKDF2-HMAC-SHA256 with legacy verification support.
 - Android Auto Backup is disabled.
 - Network permissions are removed for offline-first behaviour.
-- JSON backup/restore is implemented.
-- PR release notes state database-at-rest and JSON backup encryption are not yet implemented.
+- JSON v1–v4 backup/restore remains supported for compatibility.
+- New `.ckbackup` exports use AES-256-GCM with PBKDF2-HMAC-SHA256; tests cover round-trip, wrong password and tampering.
+- The active Room database is still plaintext at rest; live DB encryption requires a separate safe migration.
 
 **Assessment**
 Credential hashing is a positive improvement, but it is not database encryption. Backup files are sensitive. This remains a release/privacy gap.
@@ -232,7 +232,7 @@ Credential hashing is a positive improvement, but it is not database encryption.
 **Observed**
 - AppViewModel acts as a single app-wide state holder and exposes Repository.
 - Screens can access Room DAOs through vm.repo.db.
-- Room schema is version 2 with `exportSchema = false`.
+- Room remains version 2; `exportSchema` is enabled and KSP writes snapshots to `app/schemas`, collected as a CI artifact. Source snapshots and migration tests remain open.
 - CI has unit-test, debug build and lint steps.
 - Static test inventory previously described 127 @Test declarations; that count is not a passing-test count.
 
@@ -260,10 +260,10 @@ The source patch in the audit commit fixes the missing import, removes contradic
 | ID | Priority | Gap | Required evidence to close |
 |---|---|---|---|
 | UX-001 | P0 | Family roles and access still hardcoded to husband/wife | Generic stable IDs, role/permission tests, Room migration test, old-data preservation |
-| UX-002 | P0 | Database and JSON backups lack app-level encryption | Threat model, key-management review, encrypted export/restore tests |
+| UX-002 | P0 | Live Room database remains unencrypted at rest | Threat model, SQLCipher/key-management design, tested migration preserving existing DB and rollback path. Backup export encryption is implemented separately. |
 | UX-003 | P0 | CI unit test compilation currently failed at baseline | New head Actions green; test report artifact available |
-| UX-004 | Source fix applied / QA pending | Home main metric renamed to “Arus kas bersih”; daily figure now describes month-to-date average instead of implying a future safe-to-spend forecast | Validate wording comprehension with users and verify wallet balance remains a distinct metric |
-| UX-005 | P1 | Adaptive navigation is source-implemented but not device-verified | 600–840dp and 840dp+ screenshots, rail selection/back-stack and system-inset tests |
+| UX-004 | Source fix applied / QA pending | Home uses “Sisa bulan ini” for month-to-date Masuk minus Keluar; this is not a forecast or all-wallet balance | Validate wording comprehension and verify wallet balance remains a distinct metric |
+| UX-005 | P1 | Drawer-first navigation is required by product but needs usability/accessibility verification | Grouping, scroll reachability, secondary-page drawer shortcut, TalkBack and compact/wide screenshots |
 | UX-006 | P1 | Screen composables directly access Room | Repository/use-case boundary and tests for critical reads/writes |
 | UX-007 | P1 | Draft state uses transient remember | Rotation/process death draft tests for transaction and receipt |
 | UX-008 | P1 | No complete edge-to-edge/IME verification | API 35/36 device screenshot and keyboard walkthrough |
@@ -274,7 +274,7 @@ The source patch in the audit commit fixes the missing import, removes contradic
 | UX-013 | P1 | Receipt crop/rotation/confidence/draft/duplicate controls incomplete | Receipt corpus tests and failure/retry tests |
 | UX-014 | P2 | No Macrobenchmark/Baseline Profile | Cold start, navigation and long-list benchmark results |
 | UX-015 | P2 | Brand asset inventory is small | Verified official asset provenance/permission list; otherwise neutral fallback |
-| UX-016 | P2 | Room schema not exported | Versioned schema and migration tests in repository |
+| UX-016 | P1 | Room schema export enabled; versioned snapshots/migration proof not yet committed | Collect schema artifact, commit v1/v2 snapshots, then add migration tests before DB version bump |
 
 ---
 
@@ -282,7 +282,7 @@ The source patch in the audit commit fixes the missing import, removes contradic
 
 - Do not replace the entire theme.
 - Do not add more categories or make a category for each brand/item.
-- Do not add every competitor's module to the navbar.
+- Do not add bottom navigation: `PRODUCT.md` explicitly locks the app to a left navigation drawer.
 - Do not enable bank/SMS/notification sync without a privacy/security design and explicit consent.
 - Do not promise multi-device family management while the product has no sync backend.
 - Do not declare UI “audited” solely from source; real-device and TalkBack evidence is required.

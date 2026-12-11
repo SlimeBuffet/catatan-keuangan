@@ -4,6 +4,8 @@ Sumber: `exportData` aplikasi web `aplikasi-catatan-keuangan` (sekali, read-only
 2026-12-06). Dokumen ini HANYA mencatat struktur field — TIDAK berisi data keuangan
 asli pengguna. Nilai contoh di bawah adalah placeholder, bukan data pengguna.
 
+Payload JSON v4 ini dibungkus dalam file ekspor `.ckbackup` terenkripsi AES-256-GCM. JSON v1–v4 tanpa enkripsi tetap diterima hanya untuk kompatibilitas restore lama. Detail field berikut menjelaskan payload setelah dekripsi.
+
 ## Top-level
 
 | Field | Tipe | Keterangan |

@@ -30,13 +30,13 @@
 
 ## Phase 1 — Product navigation and visual standard
 
-**Implementation note (12 Dec 2026):** The budget creation category selector uses a searchable selector based on the same broad parent taxonomy as transaction entry. The Home metric is labelled as month-to-date net cash flow, with its daily figure clarified as an average from the start of the month. Compact navigation has four primary bottom tabs (`Beranda`, `Riwayat`, `Batas`, `Laporan`); widths >=600dp use a matching NavigationRail. Secondary destinations stay in the drawer; device-level verification remains open. These are source-level changes only; no device screenshot, TalkBack or user-comprehension result is claimed.
+**Implementation note (12 Dec 2026):** Budget creation uses a searchable broad-category selector. The Home headline uses the plain-language term “Sisa bulan ini” for month-to-date Masuk minus Keluar; wallet balance remains separate. Navigation remains left-drawer only as locked in `PRODUCT.md`; secondary pages provide a drawer shortcut while retaining Up/back. New exports use password-protected `.ckbackup` AES-256-GCM files; old JSON v1–v4 remains importable. Room schema export is enabled and CI collects snapshots, but old-version migration tests remain open. These are source-level changes only; physical-device, TalkBack and upgrade/restore evidence remains open.
 
 **Goal:** same visual language, easier navigation, no redesign churn.
 
-1. Use four compact primary destinations: Beranda, Riwayat, Batas, Laporan. **Implemented in source**; automated and device-level navigation verification remains open.
-2. Keep infrequent secondary destinations in the drawer, with a drawer shortcut available from secondary screens.
-3. **NavigationRail implemented in source** at screen width >=600dp; verify 600–840dp and 840dp+ layouts plus tab/back-stack restoration on devices.
+1. Keep `ModalNavigationDrawer` as the only primary navigation pattern; this is locked in `PRODUCT.md`. Do not add a bottom navbar or rail.
+2. Keep the nine primary destinations plus Lainnya grouped in the drawer; retain a drawer shortcut on secondary screens without replacing Up/back.
+3. Verify drawer reachability, scrolling, selected state, TalkBack, back stack and system insets on compact and wide devices.
 4. Standardize typography, spacing, buttons, fields, cards, status and empty/error/loading components.
 5. Replace horizontal chip rows for large lists with searchable grouped selectors. **Budget creation selector is now implemented in source**; visual and accessibility verification remains open.
 6. Create screenshot set at 360dp, 393–412dp, 600–840dp and 840dp+, font scale 1.0/1.3/1.5.
@@ -46,6 +46,23 @@
 - No clipped amounts/labels.
 - Primary task can be completed without opening multiple secondary menus.
 - Screenshot regression baselines reviewed.
+
+## Phase 1A — Financial data protection and schema governance
+
+**Goal:** protect exported records and establish safe upgrade evidence without risking existing local databases.
+
+1. Export new backups as password-protected `.ckbackup` AES-256-GCM envelopes using PBKDF2-HMAC-SHA256; keep JSON v1–v4 import compatibility.
+2. Bound import reads to 32 MiB and reject malformed/oversized files before Room writes.
+3. Preserve the active authenticated local account during restore; never export password/PIN hashes.
+4. Keep Room database version unchanged until v1/v2 schema snapshots and migration tests are committed.
+5. Export Room schemas through KSP and collect them as a CI artifact.
+6. Treat live SQLite encryption as a separate P0 project requiring a tested migration and recovery/rollback path.
+
+**Exit criteria**
+- Encrypted backup round-trip, wrong-password and tamper tests pass.
+- Restore integration test verifies active profile, credentials and space.
+- CI produces Room schema artifact; old schema snapshots and migration tests exist before any DB version bump.
+- No destructive migration or loss of existing local data.
 
 ## Phase 2 — Family identity and privacy foundation
 

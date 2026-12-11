@@ -34,8 +34,7 @@ dibangun ulang secara native dari aplikasi web `aplikasi-catatan-keuangan`
   PBKDF2-HMAC-SHA256; hash SHA-256 lama masih dapat diverifikasi. Hanya ada "Keluar" —
   tanpa Ganti Profil, tanpa tombol Kunci.
 - Offline-first, data lokal di HP (Room/SQLite). Tanpa server, tanpa sinkron.
-  Android Auto Backup dinonaktifkan. Database lokal belum dienkripsi khusus saat tersimpan;
-  Cadangan APK saat ini = JSON v4 (lihat SCHEMA.md). Import menerima versi 1–4; v4 menambah histori pembayaran utang. Jangan mengasumsikan file v4 otomatis kompatibel dua arah dengan aplikasi web versi lama.
+  Android Auto Backup dinonaktifkan. Database lokal belum dienkripsi khusus saat tersimpan. Ekspor baru berupa `.ckbackup` terenkripsi AES-256-GCM (payload JSON v4); impor tetap menerima JSON v1–v4 lama (lihat SCHEMA.md). Kata sandi dan PIN tidak diekspor; akun aktif pada perangkat mempertahankan kredensial lokalnya saat restore. v4 menambah histori pembayaran utang. Jangan mengasumsikan file v4 otomatis kompatibel dua arah dengan aplikasi web versi lama.
 - Ikon/logo asli saja; fallback chip inisial warna brand. Jangan mengarang nama/logo/kontak/harga.
 - Dua space: Uang Bersama / Uang Pribadi (pribadi_suami, pribadi_istri) yang TIDAK PERNAH
   tercampur. Pindah antar space ditolak dengan bahasa biasa.

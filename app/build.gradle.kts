@@ -167,6 +167,7 @@ dependencies {
 // Room: hasilkan kode Kotlin (bukan Java) agar tidak ada javac fork.
 ksp {
     arg("room.generateKotlin", "true")
+    arg("room.schemaLocation", projectDir.resolve("schemas").absolutePath)
 }
 
 // javac in-process: jangan fork Gradle Worker Daemon (butuh soket TCP).

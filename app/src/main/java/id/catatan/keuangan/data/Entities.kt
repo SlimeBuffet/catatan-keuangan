@@ -406,7 +406,7 @@ interface PriceDao {
         Transfer::class, Budget::class, Bill::class, BillPayment::class,
         Debt::class, DebtPayment::class, Wish::class, WishDeposit::class, PriceEntry::class
     ],
-    version = 2, exportSchema = false
+    version = 2, exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun profiles(): ProfileDao

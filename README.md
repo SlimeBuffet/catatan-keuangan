@@ -10,7 +10,7 @@ Aplikasi pencatatan keuangan rumah tangga **offline-first** untuk penggunaan lok
 - Batas belanja per kategori, pemilik, bulan, dan ruang.
 - Tagihan bulanan, target tabungan, utang/piutang, serta histori pembayaran.
 - Foto struk dengan OCR di perangkat.
-- Kategori dan subkategori, daftar perubahan harga, serta backup/pulihkan data JSON.
+- Kategori dan subkategori, daftar perubahan harga, serta backup/pulihkan data terenkripsi.
 - Mode Bersama dan Pribadi dalam satu instalasi aplikasi.
 
 ## Batasan produk yang perlu diketahui
@@ -18,11 +18,12 @@ Aplikasi pencatatan keuangan rumah tangga **offline-first** untuk penggunaan lok
 - Aplikasi tidak terhubung ke bank dan tidak mengambil saldo otomatis.
 - Tidak ada backend/cloud sync atau sinkronisasi multi-perangkat. Mode Bersama adalah pengelompokan data lokal pada perangkat ini.
 - Data Room/SQLite disimpan lokal. Kredensial baru di-hash menggunakan PBKDF2-HMAC-SHA256 dan Android Auto Backup dinonaktifkan, tetapi database **belum dienkripsi secara khusus saat tersimpan**.
-- Backup JSON adalah proses manual. Password dan PIN tidak dimasukkan ke file backup; setelah pemulihan, kredensial perlu dibuat kembali.
+- Ekspor baru menggunakan file `.ckbackup` AES-256-GCM dengan kunci turunan PBKDF2-HMAC-SHA256. Password backup hanya diingat pengguna, tidak disimpan aplikasi. File JSON v1–v4 lama tetap bisa diimpor.
+- Password dan PIN tidak dimasukkan ke backup. Saat restore, kredensial akun yang sedang login di perangkat dipertahankan pada profil yang cocok; profil pasangan perlu membuat kredensial sendiri.
 
 ## Backup
 
-Format ekspor saat ini adalah **JSON v4**. Import mendukung backup v1–v4 dan mengganti seluruh data lokal setelah validasi dan konfirmasi. Simpan file backup di tempat aman; file tersebut berisi data finansial pribadi.
+Payload data tetap memakai **JSON v4**, tetapi ekspor disimpan sebagai file `.ckbackup` terenkripsi AES-256-GCM. Gunakan kata sandi minimal 8 karakter dan simpan terpisah dari file; tanpa kata sandi itu file tidak dapat dibuka. Import tetap mendukung JSON lama v1–v4. File JSON lama tidak terenkripsi dan harus diperlakukan sebagai data finansial sensitif.
 
 ## Teknologi
 

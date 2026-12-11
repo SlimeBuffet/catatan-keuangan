@@ -59,6 +59,18 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
+      - name: Verify Room schema snapshot
+        if: success()
+        run: test -s app/schemas/2.json
+
+      - name: Upload Room schema snapshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catatan-keuangan-room-schemas
+          path: app/schemas/*.json
+          if-no-files-found: warn
+
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4

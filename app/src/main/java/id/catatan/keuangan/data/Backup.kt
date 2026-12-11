@@ -436,15 +436,46 @@ suspend fun exportBackup(repo: AppRepository): BackupDto {
 
 /** Impor: ganti SELURUH data dengan isi file (hanya setelah validasi + konfirmasi). */
 suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
+    // Backup deliberately never contains password/PIN hashes. Keep the currently
+    // authenticated local account credentials and attach them to the matching
+    // restored member (email first, then role). Other restored profiles must
+    // create their own credentials before they can log in on this device.
+    val settingsBeforeRestore = repo.settings.current()
+    val currentProfile = settingsBeforeRestore.loggedInProfileId?.let { repo.db.profiles().byId(it) }
+    val targetProfile = currentProfile?.let { current ->
+        dto.profiles.firstOrNull { it.email?.equals(current.email, ignoreCase = true) == true }
+            ?: dto.profiles.firstOrNull { it.role == current.role }
+    }
+    val restoredSessionProfileId = when {
+        currentProfile == null -> null
+        targetProfile != null -> targetProfile.id
+        else -> (dto.profiles.maxOfOrNull { it.id } ?: 0L) + 1L
+    }
+
     repo.replaceAllData {
         val db = repo.db
         db.categories().insertAll(
             dto.categories.map { Category(it.id, it.name, it.kind, it.icon, it.color, it.isCustom, it.createdAt, it.parentId) }
         )
         for (p in dto.profiles) {
-            // PIN/kata sandi tidak ikut ekspor: profil dibuat tanpa kredensial,
-            // pengguna membuat kata sandi + PIN baru di HP.
-            db.profiles().insert(Profile(id = p.id, name = p.name, role = p.role, email = p.email, color = p.color, space = p.space))
+            val isCurrentSession = currentProfile != null && p.id == restoredSessionProfileId
+            db.profiles().insert(
+                Profile(
+                    id = p.id,
+                    name = p.name,
+                    role = p.role,
+                    email = if (isCurrentSession) currentProfile?.email ?: p.email else p.email,
+                    passwordHash = if (isCurrentSession) currentProfile?.passwordHash else null,
+                    pinHash = if (isCurrentSession) currentProfile?.pinHash else null,
+                    color = p.color,
+                    space = p.space
+                )
+            )
+        }
+        // A valid current session is never silently orphaned, even if its role
+        // is absent from an older backup.
+        if (currentProfile != null && dto.profiles.none { it.id == restoredSessionProfileId }) {
+            db.profiles().insert(currentProfile.copy(id = restoredSessionProfileId!!))
         }
         for (w in dto.wallets) {
             db.wallets().insert(Wallet(id = w.id, nickname = w.nickname, bankKey = w.bankKey, bankName = w.bankName, owner = w.owner, space = w.space, balance = w.balance, archived = w.archived, createdAt = w.createdAt))
@@ -497,5 +528,18 @@ suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
     repo.settings.setMode(dto.mode)
     repo.settings.setBersamaActive(dto.bersamaActive)
     repo.settings.setPortfolioName(dto.portfolioName)
-    repo.settings.setActiveSpace("bersama")
+    repo.settings.setInvite(null, null, "none")
+    repo.settings.setLoggedInProfile(restoredSessionProfileId)
+    repo.settings.setSetupDone(true)
+    repo.settings.setActiveSpace(
+        if (dto.mode == "pribadi") {
+            val role = currentProfile?.role
+                ?: targetProfile?.role
+                ?: dto.profiles.firstOrNull { it.id == restoredSessionProfileId }?.role
+            if (role == "istri") "pribadi_istri" else "pribadi_suami"
+        } else {
+            "bersama"
+        }
+    )
+    repo.settings.touchActive()
 }
