@@ -8,6 +8,7 @@ import id.catatan.keuangan.util.hashSecret
 import id.catatan.keuangan.util.newSalt
 import id.catatan.keuangan.util.rolloverFrom
 import id.catatan.keuangan.util.sha256Hex
+import id.catatan.keuangan.util.verifySecret
 import id.catatan.keuangan.util.todayIso
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -164,7 +165,7 @@ class AppRepository(context: Context) {
         if (stored == null) return false
         val parts = stored.split(":")
         if (parts.size != 2) return false
-        return hashSecret(secret, parts[0]) == parts[1]
+        return verifySecret(secret, parts[0], parts[1])
     }
 
     suspend fun login(email: String, password: String): Profile? {
