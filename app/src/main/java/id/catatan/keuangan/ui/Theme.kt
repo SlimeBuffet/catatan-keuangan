@@ -418,20 +418,33 @@ fun CategoryIconChip(iconName: String, colorHex: String, sizeDp: Int = 40) {
  * lingkaran putih dengan ruang kosong di sekelilingnya — hanya penempatan,
  * bukan perubahan isi logonya.
  */
+/**
+ * Daftar eksplisit aset logo resmi yang tersedia di APK. Tidak memakai
+ * getIdentifier(packageName) agar resource tetap ditemukan di test context
+ * Robolectric yang kadang memakai suffix .test.
+ */
+private val officialBrandLogoResources = mapOf(
+    "bca" to R.drawable.logo_bca,
+    "gopay" to R.drawable.logo_gopay,
+    "shopeepay" to R.drawable.logo_shopeepay,
+    "jago" to R.drawable.logo_jago,
+    "spotify" to R.drawable.logo_spotify,
+    "netflix" to R.drawable.logo_netflix,
+    "youtube_premium" to R.drawable.logo_youtube_premium,
+    "google_one" to R.drawable.logo_google_one
+)
+
 @Composable
 fun rememberBrandLogoResId(key: String): Int {
-    val context = LocalContext.current
-    return remember(key) {
-        val resName = "logo_" + key.lowercase().replace('-', '_').replace(' ', '_')
-        try {
-            context.resources.getIdentifier(resName, "drawable", context.packageName)
-        } catch (_: Exception) {
-            0
-        }
-    }
+    val normalized = key.lowercase().replace('-', '_').replace(' ', '_')
+    return remember(normalized) { officialBrandLogoResources[normalized] ?: 0 }
 }
 
-/** Logo resmi bila ada file-nya, kalau tidak ada chip inisial warna brand. */
+/**
+ * Logo resmi jika aset first-party tersedia. Jika belum ada, tampilkan ikon
+ * institusi generik netral dan nama provider — bukan logo rekaan, inisial
+ * berwarna, atau paket logo pihak ketiga.
+ */
 @Composable
 fun BrandLogoOrChip(name: String, key: String, colorHex: String, sizeDp: Int = 40) {
     val resId = rememberBrandLogoResId(key)
@@ -457,30 +470,22 @@ fun BrandLogoOrChip(name: String, key: String, colorHex: String, sizeDp: Int = 4
     }
 }
 
-/**
- * Chip inisial warna brand — FALLBACK SEMENTARA bila logo resmi brand
- * belum tersedia (lihat BrandLogoOrChip di atas). Bukan pengganti logo
- * resmi: begitu file logo resmi ada, logo itulah yang tampil.
- */
+/** Placeholder netral jika provider belum memiliki aset logo resmi. */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun BrandInitialChip(name: String, colorHex: String, sizeDp: Int = 40) {
-    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     Box(
         modifier = Modifier
             .size(sizeDp.dp)
             .clip(CircleShape)
-            .background(parseColor(colorHex)),
+            .background(AbuMuda),
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.material3.Text(
-            text = initial,
-            // P0-7: huruf mengikuti kecerahan warna brand (putih hanya bila
-            // kontras ≥4,5:1, kalau tidak Tinta) — putih di Jago/PLN/GoPay
-            // tidak terbaca (1,46–2,62:1).
-            color = initialTextColor(colorHex),
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp,
-            fontFamily = appFontFamily()
+        androidx.compose.material3.Icon(
+            imageVector = Icons.Filled.AccountBalance,
+            contentDescription = name,
+            tint = AbuTeks,
+            modifier = Modifier.size((sizeDp * 0.52).dp)
         )
     }
 }
