@@ -38,6 +38,9 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -110,6 +113,16 @@ val MENU_ITEMS = listOf(
     MenuItem("utang", "Utang & Pinjaman", Icons.Filled.Handshake),
     MenuItem("laporan", "Laporan Uang", Icons.Filled.BarChart)
 )
+
+// Empat tujuan yang paling sering dipakai berada di navigasi bawah ponsel.
+// Modul lain tetap tersedia melalui drawer agar tab utama tidak terlalu padat.
+val BOTTOM_NAV_ITEMS = listOf(
+    MenuItem("beranda", "Beranda", Icons.Filled.Home),
+    MenuItem("riwayat", "Riwayat", Icons.Filled.List),
+    MenuItem("batas", "Batas", Icons.Filled.ShoppingCart),
+    MenuItem("laporan", "Laporan", Icons.Filled.BarChart)
+)
+val BOTTOM_NAV_ROUTES = BOTTOM_NAV_ITEMS.map { it.route }.toSet()
 
 val MENU_LAINNYA = listOf(
     MenuItem("struk", "Foto Struk", Icons.Filled.CameraAlt),
@@ -375,6 +388,39 @@ fun AppRoot(vm: AppViewModel) {
                 ) {
                     Scaffold(
                         snackbarHost = { SnackbarHost(snackbarHostState) },
+                        bottomBar = {
+                            if (currentRoute in BOTTOM_NAV_ROUTES) {
+                                NavigationBar(
+                                    modifier = Modifier.testTag("BottomNavigation"),
+                                    containerColor = Latar
+                                ) {
+                                    BOTTOM_NAV_ITEMS.forEach { item ->
+                                        NavigationBarItem(
+                                            selected = currentRoute == item.route,
+                                            onClick = {
+                                                if (currentRoute != item.route) {
+                                                    navController.navigate(item.route) {
+                                                        popUpTo("beranda") { saveState = true }
+                                                        launchSingleTop = true
+                                                        restoreState = true
+                                                    }
+                                                }
+                                            },
+                                            icon = { Icon(item.icon, contentDescription = null) },
+                                            label = { Text(item.label) },
+                                            modifier = Modifier.testTag("BottomNav_${item.route}"),
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = Navy,
+                                                selectedTextColor = Navy,
+                                                indicatorColor = BiruMuda,
+                                                unselectedIconColor = AbuTeks,
+                                                unselectedTextColor = AbuTeks
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        },
                         topBar = {
                             TopAppBar(
                                 title = {
@@ -385,16 +431,24 @@ fun AppRoot(vm: AppViewModel) {
                                     )
                                 },
                                 navigationIcon = {
-                                    // P1-2: layar selain Beranda punya tombol
-                                    // Kembali (Up) — dulu hanya ikon menu,
-                                    // pengguna harus kembali lewat drawer.
-                                    if (currentRoute == "beranda") {
+                                    if (currentRoute in BOTTOM_NAV_ROUTES) {
                                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                             Icon(Icons.Filled.Menu, contentDescription = "Buka menu")
                                         }
                                     } else {
                                         IconButton(onClick = { navController.popBackStack() }) {
                                             Icon(Icons.Filled.ArrowBack, contentDescription = "Kembali")
+                                        }
+                                    }
+                                },
+                                actions = {
+                                    // Drawer juga dapat dibuka dari halaman sekunder,
+                                    // tanpa mengorbankan tombol kembali di sisi kiri.
+                                    // Form catat uang tidak diberi shortcut ini agar
+                                    // draft yang sedang diisi tidak mudah terbuang.
+                                    if (currentRoute !in BOTTOM_NAV_ROUTES && currentRoute != "catat") {
+                                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                                            Icon(Icons.Filled.Menu, contentDescription = "Buka menu")
                                         }
                                     }
                                 }

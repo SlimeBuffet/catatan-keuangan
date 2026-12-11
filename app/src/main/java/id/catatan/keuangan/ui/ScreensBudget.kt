@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import id.catatan.keuangan.data.Budget
 import id.catatan.keuangan.data.Wallet
 import id.catatan.keuangan.data.WalletOptions
+import id.catatan.keuangan.data.broadCategoriesForPicker
 import id.catatan.keuangan.util.budgetPerDay
 import id.catatan.keuangan.util.budgetRemaining
 import id.catatan.keuangan.util.budgetStatus
