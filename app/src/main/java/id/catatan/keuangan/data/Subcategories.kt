@@ -110,8 +110,9 @@ fun computeBuiltinBackfill(existing: List<Category>): List<Category> {
 fun broadCategoriesForPicker(cats: List<Category>, kind: String): List<Category> {
     val ofKind = cats.filter { it.kind == kind }
     val byId = ofKind.associateBy { it.id }
+    val retiredLegacyGroups = setOf(22L) // Servis & Pajak Motor is represented by Motor now.
     return ofKind
-        .filter { it.parentId == null || byId[it.parentId] == null }
+        .filter { it.id !in retiredLegacyGroups && (it.parentId == null || byId[it.parentId] == null) }
         .sortedBy { it.id }
 }
 
