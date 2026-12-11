@@ -483,6 +483,10 @@ suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
             db.prices().insert(PriceEntry(id = p.id, itemKey = p.itemKey, itemName = p.itemName, variant = p.variant, quantity = p.quantity, unitPrice = p.unitPrice, date = p.date, source = p.source, space = p.space, enteredBy = p.enteredBy, transactionId = p.transactionId, createdAt = p.createdAt))
         }
     }
+    // Backup versi lama mungkin belum berisi kategori tambahan. Jalankan
+    // backfill yang idempoten setelah restore agar katalog terbaru tersedia
+    // langsung tanpa menimpa ID kategori/transaksi dari file backup.
+    repo.ensureSeeded()
     repo.settings.setMode(dto.mode)
     repo.settings.setBersamaActive(dto.bersamaActive)
     repo.settings.setPortfolioName(dto.portfolioName)
