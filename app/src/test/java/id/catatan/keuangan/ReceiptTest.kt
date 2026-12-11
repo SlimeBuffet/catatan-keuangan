@@ -5,6 +5,7 @@ import id.catatan.keuangan.util.guessReceiptDate
 import id.catatan.keuangan.util.guessReceiptTotal
 import id.catatan.keuangan.util.parseReceiptDateText
 import id.catatan.keuangan.util.parseReceiptTotalLine
+import id.catatan.keuangan.util.safeReceiptLineSum
 import id.catatan.keuangan.util.mergeReceiptStrips
 import id.catatan.keuangan.util.mergeReceiptStripsAll
 import id.catatan.keuangan.util.parseReceiptLine
@@ -88,6 +89,12 @@ class ReceiptTest {
             95_000L,
             guessReceiptTotal(listOf("SUBTOTAL 100.000", "TOTAL 100.000", "GRAND TOTAL Rp 95.000"))
         )
+    }
+
+    @Test
+    fun receiptLineSum_isOverflowSafe() {
+        assertEquals(5_000L, safeReceiptLineSum(listOf(1 to 2_000L, 2 to 1_500L)))
+        assertNull(safeReceiptLineSum(listOf(Int.MAX_VALUE to 1_000_000_000_000L)))
     }
 
     @Test
