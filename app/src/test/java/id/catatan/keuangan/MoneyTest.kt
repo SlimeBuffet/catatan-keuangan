@@ -11,11 +11,28 @@ import id.catatan.keuangan.util.formatRupiahTyping
 import id.catatan.keuangan.util.parseRupiah
 import id.catatan.keuangan.util.rolloverFrom
 import id.catatan.keuangan.util.suggestBudget
+import id.catatan.keuangan.util.hashSecret
+import id.catatan.keuangan.util.sha256Hex
+import id.catatan.keuangan.util.verifySecret
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 
 class MoneyTest {
+
+    @Test
+    fun credentialHash_usesSlowKdfAndVerifiesLegacyHashes() {
+        val salt = "test-salt"
+        val encoded = hashSecret("rahasia-kuat", salt)
+        assertEquals(64, encoded.length)
+        assertTrue(verifySecret("rahasia-kuat", salt, encoded))
+        assertFalse(verifySecret("password-salah", salt, encoded))
+
+        // Existing installs store SHA-256(salt:secret); those credentials remain valid.
+        val legacy = sha256Hex("$salt:rahasia-lama")
+        assertTrue(verifySecret("rahasia-lama", salt, legacy))
+        assertFalse(verifySecret("password-salah", salt, legacy))
+    }
 
     @Test
     fun formatRupiah_dotted() {
