@@ -136,8 +136,8 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
         orderedCategoriesForPicker(categories, "keluar")
     }
     val enabledItems = remember(items) { items.filter { it.enabled } }
-    val lineSum = remember(items) {
-        safeReceiptLineSum(items.filter { it.enabled }.map { it.qty to it.unitPrice })
+    val lineSum = remember(enabledItems) {
+        safeReceiptLineSum(enabledItems.map { it.qty to it.unitPrice })
     }
 
     fun rebuildItems(allStrips: List<List<String>>) {
