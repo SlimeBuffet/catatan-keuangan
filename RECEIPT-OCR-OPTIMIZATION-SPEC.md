@@ -446,3 +446,17 @@ The current branch has implemented the following source-level improvements:
 The current source does **not** yet implement perspective correction, manual crop/rotate, EXIF-orientation regression coverage, merchant/date/tax/discount parsing, duplicate receipt idempotency keys, line confidence review, or a durable draft that survives process death. These remain in the specification backlog.
 
 The all-or-nothing database path and parser/category rules are unit-testable, but real thermal-paper, skew, blur, glare, long-overlap and low-memory cases still need a representative Indonesian receipt corpus and a physical-device walkthrough. Do not report OCR accuracy or production readiness before those tests exist.
+
+
+## 11. Camera orientation and capture UX — 2026-12-11
+
+Additional implementation after section 10:
+
+- JPEG EXIF orientation is read before OCR. The decoder applies mirrored, transverse, 90°, 180° and 270° transformations before ML Kit sees the bitmap.
+- CameraX now uses maximize-quality capture with JPEG quality 95; decode still downsamples before OCR to control memory.
+- The camera preview has an alignment frame and a short instruction to keep every receipt edge inside it.
+- Camera actions expose 48dp minimum control height and prevent repeated capture while busy.
+- OCR cancellation is propagated rather than swallowed; recognizer and temporary bitmap cleanup remain in `finally`.
+- Legacy backup validation uses checked multiplication for quantity × unit price, rejecting overflow rather than relying on wrapped `Long` arithmetic.
+
+These are code-level changes. Physical-device checks across different camera vendors and gallery providers are still required. Manual crop/rotate handles, perspective correction, per-line confidence overlays, merchant/tax/discount extraction, retry idempotency and process-death draft restoration remain backlog items.

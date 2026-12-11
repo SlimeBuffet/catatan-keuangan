@@ -433,3 +433,15 @@ The code review above is not a substitute for visual inspection on actual device
 ### Release decision
 
 Lifecycle-aware collection and the Receipt category selector are implemented source changes. A full redesign of every screen, screenshot-based visual regression, TalkBack walkthrough and physical-device performance test are **not yet complete**. Do not label the APK production-ready until those release gates pass.
+
+
+## 13. Latest implementation delta — 2026-12-11
+
+The Receipt screen now also includes:
+- camera framing guide and high-quality JPEG capture;
+- EXIF rotation/mirror normalization before ML Kit;
+- Indonesian date suggestion and a grand-total parser that excludes subtotal/tax/discount totals;
+- overflow-safe line and aggregate arithmetic;
+- explicit cancellation propagation and temporary resource cleanup.
+
+The branch currently has 127 declared `@Test` methods in 14 Kotlin test files. This is source inventory only; CI determines how many pass. The current UI changes are focused on screen lifecycle and Receipt ergonomics. The rest of the UI roadmap still requires screenshot-based visual comparison and actual device accessibility/adaptive checks.
