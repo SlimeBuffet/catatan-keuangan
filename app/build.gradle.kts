@@ -201,6 +201,9 @@ tasks.register("printDebugUnitTestRuntimeClasspath") {
 // berebut IPC loopback. Bila tetap gagal, gerbang pengganti yang sah adalah
 // eksekusi JUnit langsung lewat tools/run-unit-tests.sh.
 tasks.withType<Test>().configureEach {
+    // Robolectric + native runtime/Compose tests need a larger test JVM than
+    // Gradle's small default. Keep a single fork to avoid IPC contention.
+    maxHeapSize = "2g"
     maxParallelForks = 1
     forkEvery = 1
     testLogging {
