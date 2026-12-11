@@ -61,14 +61,14 @@ jobs:
 
       - name: Verify Room schema snapshot
         if: success()
-        run: test -s app/schemas/2.json
+        run: test -s app/schemas/id.catatan.keuangan.data.AppDatabase/2.json
 
       - name: Upload Room schema snapshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: catatan-keuangan-room-schemas
-          path: app/schemas/*.json
+          path: app/schemas/**
           if-no-files-found: warn
 
       - name: Upload unit test reports

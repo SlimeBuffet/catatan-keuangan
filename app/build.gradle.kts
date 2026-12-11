@@ -5,6 +5,11 @@
 // Reproducible CI build: .github/workflows/android-ci.yml (JDK 21, Gradle 9.9.3,
 // Android SDK 36 / Build Tools 36.0.0). See README.md and PIPELINE.md.
 import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
+import java.io.File
 import org.gradle.api.tasks.testing.Test
 
 plugins {
@@ -165,9 +170,18 @@ dependencies {
 }
 
 // Room: hasilkan kode Kotlin (bukan Java) agar tidak ada javac fork.
+class RoomSchemaArgProvider(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val schemaDir: File
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf("room.schemaLocation=${schemaDir.path}")
+}
+
 ksp {
     arg("room.generateKotlin", "true")
-    arg("room.schemaLocation", projectDir.resolve("schemas").absolutePath)
+    arg(RoomSchemaArgProvider(File(projectDir, "schemas")))
 }
 
 // javac in-process: jangan fork Gradle Worker Daemon (butuh soket TCP).

@@ -31,7 +31,7 @@ Jangan memakai hasil run dari SHA lama yang dibatalkan atau diganti untuk menyat
 | Lint | `:app:lintDebug` PASS pada HEAD; temuan tersisa ditinjau |
 | Backup encryption | Tes round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
-| Room schema | Artifact berisi `app/schemas/2.json` |
+| Room schema | Artifact berisi `app/schemas/id.catatan.keuangan.data.AppDatabase/2.json` |
 | Database migration | Snapshot v1/v2 terversi di repository dan migration test lulus sebelum versi DB dinaikkan |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
 | Accessibility | TalkBack, font scale 1.0/1.3/1.5, target sentuh dan kontras |
