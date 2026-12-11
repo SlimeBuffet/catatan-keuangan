@@ -382,8 +382,20 @@ class AppRepository(context: Context) {
     suspend fun walletById(id: Long): Wallet? = db.wallets().byId(id)
 
     // ---- Batas Belanja ----
-    suspend fun setBudget(b: Budget) { db.budgets().insert(b) }
-    suspend fun removeBudget(categoryId: Long, month: String) { db.budgets().delete(categoryId, month) }
+    suspend fun setBudget(b: Budget) {
+        require(b.limitAmount > 0) { "Batas belanja harus lebih dari Rp 0." }
+        db.withTransaction {
+            // One logical budget per category/month/owner/space. Clean up any
+            // historical duplicates while keeping the stable row ID.
+            val existing = db.budgets().byScope(b.categoryId, b.month, b.owner, b.space)
+                .firstOrNull()
+            db.budgets().deleteByScope(b.categoryId, b.month, b.owner, b.space)
+            db.budgets().insert(b.copy(id = existing?.id ?: 0L))
+        }
+    }
+    suspend fun removeBudget(id: Long) {
+        db.budgets().deleteById(id)
+    }
     suspend fun budgetsForMonth(month: String): List<Budget> = db.budgets().byMonth(month)
 
     /** Terpakai kategori di bulan itu (sesuai filter space; null = semua space).
@@ -397,9 +409,14 @@ class AppRepository(context: Context) {
     }
 
     /** Sisa bulan lalu (untuk rollover): batas + sisa lalu - terpakai lalu, minimal 0. */
-    suspend fun carriedInFor(categoryId: Long, month: String, space: String?): Long {
+    suspend fun carriedInFor(
+        categoryId: Long,
+        month: String,
+        space: String?,
+        owner: String? = null
+    ): Long {
         val prev = YearMonth.parse(month).minusMonths(1).toString()
-        val prevBudget = db.budgets().one(categoryId, prev) ?: return 0L
+        val prevBudget = db.budgets().one(categoryId, prev, space, owner) ?: return 0L
         if (!prevBudget.rollover) return 0L
         val spentPrev = spentForCategory(categoryId, prev, space)
         return rolloverFrom(budgetRemaining(prevBudget.limitAmount, spentPrev, 0L))
