@@ -8,6 +8,8 @@ package id.catatan.keuangan.data
  * Kategori ini adalah baris database biasa dan ikut masuk ke backup.
  */
 object CompleteCategoryTaxonomy {
+    const val UNCLASSIFIED_ID: Long = -1300L
+
     private fun c(
         id: Long,
         name: String,
@@ -207,7 +209,8 @@ object CompleteCategoryTaxonomy {
         c(-1262, "Penjualan Aset", "masuk", "account-balance", "#92400E", -1260),
         c(-1263, "Refund & Pengembalian Dana", "masuk", "receipt", "#1E9E6A", -1260),
         c(-1264, "Reimburse", "masuk", "receipt", "#0E7C86", -1260),
-
+        // OCR tidak mengenali barang? Jangan menebak "Belanja"; minta tinjauan manual.
+        c(UNCLASSIFIED_ID, "Perlu Ditinjau", "keluar", "layout-grid", "#78716C")
     )
 
     /**
