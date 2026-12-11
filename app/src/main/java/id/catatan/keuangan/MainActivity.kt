@@ -47,7 +47,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -219,10 +219,10 @@ fun DrawerHeader() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(vm: AppViewModel) {
-    val settings by vm.settings.collectAsState()
-    val locked by vm.locked.collectAsState()
-    val pendingToken by vm.pendingInviteToken.collectAsState()
-    val message by vm.message.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val locked by vm.locked.collectAsStateWithLifecycle()
+    val pendingToken by vm.pendingInviteToken.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val navController = rememberNavController()
@@ -285,8 +285,8 @@ fun AppRoot(vm: AppViewModel) {
                         // muda (#E8DEF8) pada menu aktif, menyimpang dari DESIGN.md.
                         ModalDrawerSheet(drawerContainerColor = Latar) {
                             DrawerHeader()
-                            val me by vm.me.collectAsState()
-                            val overBudget by vm.overBudgetCount.collectAsState()
+                            val me by vm.me.collectAsStateWithLifecycle()
+                            val overBudget by vm.overBudgetCount.collectAsStateWithLifecycle()
                             me?.let {
                                 Text(
                                     text = "${it.name} • ${if (it.role == "suami") "Suami" else "Istri"}",

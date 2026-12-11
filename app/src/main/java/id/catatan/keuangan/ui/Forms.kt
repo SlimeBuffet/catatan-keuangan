@@ -33,7 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,15 +60,15 @@ import java.time.ZoneId
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
-    val categories by vm.categories.collectAsState()
-    val wallets by vm.wallets.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val me by vm.me.collectAsState()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
-    val editId by vm.editTxId.collectAsState()
-    val startKind by vm.addKind.collectAsState()
-    val startDate by vm.addDate.collectAsState()
+    val editId by vm.editTxId.collectAsStateWithLifecycle()
+    val startKind by vm.addKind.collectAsStateWithLifecycle()
+    val startDate by vm.addDate.collectAsStateWithLifecycle()
 
     // P0-2 (BUG EDIT): dulu form diinisialisasi dari editingTx.value lewat
     // remember(editId) padahal nilainya masih null saat komposisi pertama

@@ -32,7 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,10 +68,10 @@ import kotlin.math.sin
 
 @Composable
 fun LaporanScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
-    val txs by vm.visibleTransactions.collectAsState()
-    val categories by vm.categories.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val wallets by vm.wallets.collectAsState()
+    val txs by vm.visibleTransactions.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
 
     var selectedCategoryId by remember { mutableStateOf<Long?>(null) }
 
@@ -106,7 +106,7 @@ fun LaporanScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         item {
             SpaceSwitcher(
                 activeSpace = settings.activeSpace, mode = settings.mode,
-                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsState().value?.role ?: "suami",
+                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsStateWithLifecycle().value?.role ?: "suami",
                 onSelect = { vm.setActiveSpace(it) }
             )
             SectionTitle("Masuk vs Keluar — 6 bulan terakhir")

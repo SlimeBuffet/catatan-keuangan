@@ -34,7 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,9 +65,9 @@ import java.time.LocalDate
 fun TagihanScreen(vm: AppViewModel) {
     val billsOrNull by vm.repo.billsFlow.collectAsState(initial = null)
     val bills = billsOrNull ?: emptyList()
-    val settings by vm.settings.collectAsState()
-    val wallets by vm.wallets.collectAsState()
-    val me by vm.me.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val month = monthIso()
     val today = LocalDate.now()
@@ -289,7 +289,7 @@ fun TagihanScreen(vm: AppViewModel) {
 
 @Composable
 fun BillFormDialog(vm: AppViewModel, onClose: () -> Unit) {
-    val settings by vm.settings.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var presetKey by remember { mutableStateOf("pln") }
     var customName by remember { mutableStateOf("") }
@@ -386,8 +386,8 @@ fun BillFormDialog(vm: AppViewModel, onClose: () -> Unit) {
 fun CitaCitaScreen(vm: AppViewModel) {
     val wishesOrNull by vm.repo.wishesFlow.collectAsState(initial = null)
     val wishes = wishesOrNull ?: emptyList()
-    val settings by vm.settings.collectAsState()
-    val wallets by vm.wallets.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var showAdd by remember { mutableStateOf(false) }
     var depositWish by remember { mutableStateOf<Wish?>(null) }
@@ -404,7 +404,7 @@ fun CitaCitaScreen(vm: AppViewModel) {
         item {
             SpaceSwitcher(
                 activeSpace = settings.activeSpace, mode = settings.mode,
-                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsState().value?.role ?: "suami",
+                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsStateWithLifecycle().value?.role ?: "suami",
                 onSelect = { vm.setActiveSpace(it) }
             )
             Button(
@@ -662,9 +662,9 @@ fun CitaCitaScreen(vm: AppViewModel) {
 fun UtangScreen(vm: AppViewModel) {
     val debtsOrNull by vm.repo.debtsFlow.collectAsState(initial = null)
     val debts = debtsOrNull ?: emptyList()
-    val settings by vm.settings.collectAsState()
-    val wallets by vm.wallets.collectAsState()
-    val me by vm.me.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var showAdd by remember { mutableStateOf(false) }
     var payDebt by remember { mutableStateOf<Debt?>(null) }

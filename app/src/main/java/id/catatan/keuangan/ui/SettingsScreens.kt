@@ -46,7 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,9 +83,9 @@ import java.util.Locale
 @Composable
 fun PengaturanScreen(vm: AppViewModel) {
     val context = LocalContext.current
-    val settings by vm.settings.collectAsState()
-    val me by vm.me.collectAsState()
-    val profiles by vm.profiles.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
+    val profiles by vm.profiles.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     var inviteLink by remember { mutableStateOf<String?>(null) }
@@ -1073,8 +1073,8 @@ fun LoginScreen(vm: AppViewModel, onRegister: (() -> Unit)? = null) {
 @Composable
 fun LockScreen(vm: AppViewModel) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val settings by vm.settings.collectAsState()
-    val me by vm.me.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var wrongCount by remember { mutableStateOf(0) }
@@ -1174,8 +1174,8 @@ fun LockScreen(vm: AppViewModel) {
 @Composable
 fun InviteScreen(vm: AppViewModel, token: String, onDone: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val profiles by vm.profiles.collectAsState()
-    val me by vm.me.collectAsState()
+    val profiles by vm.profiles.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     var status by remember { mutableStateOf("checking") } // checking | valid | invalid
     var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("istri") }

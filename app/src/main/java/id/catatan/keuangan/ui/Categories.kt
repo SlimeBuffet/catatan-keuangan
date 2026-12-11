@@ -39,7 +39,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +73,7 @@ fun AddCategoryDialog(
     onSaved: (Long) -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
-    val categories by vm.categories.collectAsState()
+    val categories by vm.categories.collectAsStateWithLifecycle()
     var name by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf(if (initialKind == "masuk") "masuk" else "keluar") }
     var iconKey by remember { mutableStateOf(CategoryCatalog.DEFAULT_ICON) }
@@ -249,7 +249,7 @@ fun AddCategoryDialog(
 
 @Composable
 fun CategoryManageScreen(vm: AppViewModel) {
-    val categories by vm.categories.collectAsState()
+    val categories by vm.categories.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showAdd by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }

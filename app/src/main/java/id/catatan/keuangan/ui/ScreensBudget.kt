@@ -32,7 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,8 +64,8 @@ import java.time.YearMonth
 
 @Composable
 fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
-    val categories by vm.categories.collectAsState()
-    val settings by vm.settings.collectAsState()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     var month by remember { mutableStateOf(monthIso()) }
@@ -412,8 +412,8 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
 
 @Composable
 fun DompetScreen(vm: AppViewModel) {
-    val wallets by vm.wallets.collectAsState()
-    val settings by vm.settings.collectAsState()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var showAdd by remember { mutableStateOf(false) }
     var showTransfer by remember { mutableStateOf(false) }
@@ -432,7 +432,7 @@ fun DompetScreen(vm: AppViewModel) {
         item {
             SpaceSwitcher(
                 activeSpace = settings.activeSpace, mode = settings.mode,
-                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsState().value?.role ?: "suami",
+                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsStateWithLifecycle().value?.role ?: "suami",
                 onSelect = { vm.setActiveSpace(it) }
             )
             val totalText = formatRupiah(visible.sumOf { it.balance })
@@ -631,7 +631,7 @@ private fun WalletEditDialog(vm: AppViewModel, wallet: Wallet, onClose: () -> Un
 
 @Composable
 fun WalletFormDialog(vm: AppViewModel, onClose: () -> Unit, onSaved: () -> Unit) {
-    val settings by vm.settings.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var type by remember { mutableStateOf("Bank") }
     var selected by remember { mutableStateOf(WalletOptions.banks.first()) }
@@ -742,9 +742,9 @@ fun WalletFormDialog(vm: AppViewModel, onClose: () -> Unit, onSaved: () -> Unit)
 
 @Composable
 fun TransferDialog(vm: AppViewModel, kind: String, presetFromId: Long?, onClose: () -> Unit) {
-    val wallets by vm.wallets.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val me by vm.me.collectAsState()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val visible = wallets.filter { it.space == settings.activeSpace }
     var fromId by remember { mutableStateOf(presetFromId ?: visible.firstOrNull()?.id) }

@@ -36,7 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,12 +69,12 @@ import java.time.YearMonth
 
 @Composable
 fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
-    val settings by vm.settings.collectAsState()
-    val txs by vm.visibleTransactions.collectAsState()
-    val wallets by vm.visibleWallets.collectAsState()
-    val allWallets by vm.wallets.collectAsState()
-    val categories by vm.categories.collectAsState()
-    val me by vm.me.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val txs by vm.visibleTransactions.collectAsStateWithLifecycle()
+    val wallets by vm.visibleWallets.collectAsStateWithLifecycle()
+    val allWallets by vm.wallets.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
 
     val month = monthIso()
     val monthTxs = txs.filter { it.date.startsWith(month) }
@@ -170,7 +170,7 @@ fun BerandaScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
 @Composable
 private fun BillReminders(vm: AppViewModel, maxLines: Int, onNavigate: (String) -> Unit) {
     val bills by vm.repo.billsFlow.collectAsState(initial = emptyList())
-    val settings by vm.settings.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     val month = monthIso()
     val today = LocalDate.now()
     // Status dibaca sinkron dari DataStore-free: butuh pembayaran bulan ini
@@ -229,10 +229,10 @@ private fun BillReminders(vm: AppViewModel, maxLines: Int, onNavigate: (String) 
 
 @Composable
 fun RiwayatScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
-    val txs by vm.visibleTransactions.collectAsState()
-    val categories by vm.categories.collectAsState()
-    val wallets by vm.wallets.collectAsState()
-    val settings by vm.settings.collectAsState()
+    val txs by vm.visibleTransactions.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var kindFilter by remember { mutableStateOf("semua") } // semua | masuk | keluar
     var whoFilter by remember { mutableStateOf("semua") } // semua | suami | istri
@@ -354,10 +354,10 @@ fun RiwayatScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
 
 @Composable
 fun KalenderScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
-    val settings by vm.settings.collectAsState()
-    val txs by vm.visibleTransactions.collectAsState()
-    val categories by vm.categories.collectAsState()
-    val wallets by vm.wallets.collectAsState()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val txs by vm.visibleTransactions.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val wallets by vm.wallets.collectAsStateWithLifecycle()
 
     var month by remember { mutableStateOf(monthIso()) }
     var selectedDate by remember { mutableStateOf(todayIso()) }
@@ -385,7 +385,7 @@ fun KalenderScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
         item {
             SpaceSwitcher(
                 activeSpace = settings.activeSpace, mode = settings.mode,
-                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsState().value?.role ?: "suami",
+                bersamaActive = settings.bersamaActive, myRole = vm.me.collectAsStateWithLifecycle().value?.role ?: "suami",
                 onSelect = { vm.setActiveSpace(it) }
             )
             // P1-21: ganti bulan MEMPERTAHANKAN tanggal yang sama (dibatasi
