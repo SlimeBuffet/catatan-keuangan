@@ -88,6 +88,7 @@ class ReceiptTest {
         assertEquals(-1032, guessCategoryId("TAGIHAN INDIHOME"))
         assertEquals(-1122, guessCategoryId("POPOK BAYI"))
         assertEquals(-1161, guessCategoryId("MAKANAN KUCING"))
+        assertEquals(-1300, guessCategoryId("XYZ ITEM TIDAK DIKENALI"))
 
     }
 
