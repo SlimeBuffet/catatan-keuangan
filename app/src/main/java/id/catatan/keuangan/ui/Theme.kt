@@ -423,8 +423,6 @@ fun CategoryIconChip(iconName: String, colorHex: String, sizeDp: Int = 40) {
  * Robolectric yang kadang memakai suffix .test.
  */
 private val officialBrandLogoResources = mapOf(
-    "bca" to R.drawable.logo_bca,
-    "jago" to R.drawable.logo_jago,
     "spotify" to R.drawable.logo_spotify,
     "netflix" to R.drawable.logo_netflix,
     "youtube_premium" to R.drawable.logo_youtube_premium,
