@@ -351,7 +351,7 @@ object BackupCodec {
     fun encode(dto: BackupDto): String = json.encodeToString(BackupDto.serializer(), dto)
 }
 
-/** Ekspor seluruh data Room menjadi BackupDto v3. */
+/** Ekspor seluruh data Room menjadi BackupDto v4, termasuk histori pembayaran utang. */
 suspend fun exportBackup(repo: AppRepository): BackupDto {
     val s = repo.settings.current()
     val profiles = repo.db.profiles().all().map {

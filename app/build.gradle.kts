@@ -1,16 +1,9 @@
-// app/build.gradle.kts — Catatan Keuangan (Android native), code 6.
-// SEMUA versi di-pin di gradle/libs.versions.toml (satu-satunya sumber versi,
-// sinkron dengan tools/roots-stage2.json). Closure diunduh ke maven-local/
-// oleh: python3 tools/fetch-deps.py --roots tools/roots-stage2.json
-// CATATAN SANDBOX: proses Java di VM ini tidak bisa membuka soket TCP
-// (other_tcp=Deny). Karena itu:
-//  - Kompilasi Kotlin sudah in-process (gradle.properties).
-//  - Room diminta menghasilkan kode Kotlin (room.generateKotlin) agar tidak
-//    ada sumber Java hasil KSP yang memaksa javac fork.
-//  - Semua tugas JavaCompile dipaksa in-process (options.isFork = false),
-//    karena javac fork memakai Gradle Worker Daemon via soket loopback.
-// UPGRADE code 6 (UPGRADE-PREP.md): Kotlin 2.3.21 + KSP 2.3.15, AGP 9.5.3,
-// Gradle 9.9.3, Compose BOM 2026.06.01, compileSdk/targetSdk 36, Room 2.8.5.
+// Android application module for Catatan Keuangan.
+// Dependency versions are pinned centrally in gradle/libs.versions.toml.
+// Plugin and library resolution uses public repositories in settings.gradle.kts;
+// maven-local is retained as an optional cache for the offline developer pipeline.
+// Reproducible CI build: .github/workflows/android-ci.yml (JDK 21, Gradle 9.9.3,
+// Android SDK 36 / Build Tools 36.0.0). See README.md and PIPELINE.md.
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.testing.Test
 
