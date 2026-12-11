@@ -57,7 +57,7 @@ class ReceiptRepositoryTest {
         amount: Long,
         unitPrice: Long,
         quantity: Int = 1,
-        categoryId: Long = -1000L
+        categoryId: Long = 1L
     ): Pair<Transaction, PriceEntry> {
         val date = "2026-12-11"
         val transaction = Transaction(
@@ -87,6 +87,18 @@ class ReceiptRepositoryTest {
         return transaction to priceEntry
     }
 
+    private fun assertReceiptError(
+        result: AppRepository.AddResult,
+        expectedMessagePart: String
+    ) {
+        val error = result as? AppRepository.AddResult.Error
+            ?: throw AssertionError("Expected a receipt error containing '$expectedMessagePart', got: $result")
+        assertTrue(
+            "Unexpected receipt error: ${error.message}",
+            error.message.contains(expectedMessagePart)
+        )
+    }
+
     @Test
     fun insufficientBalance_rejectsWholeReceiptWithoutPartialWrites() = runBlocking {
         val result = repo.addReceiptTransactionsAtomically(
@@ -96,7 +108,7 @@ class ReceiptRepositoryTest {
             )
         )
 
-        assertTrue(result is AppRepository.AddResult.Error)
+        assertReceiptError(result, "Saldo dompet tidak cukup untuk menyimpan seluruh struk")
         assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         assertTrue(repo.db.transactions().all().isEmpty())
         assertTrue(repo.db.prices().all().isEmpty())
@@ -111,7 +123,7 @@ class ReceiptRepositoryTest {
             )
         )
 
-        assertTrue(result is AppRepository.AddResult.Ok)
+        assertTrue("Expected a successful receipt, got: $result", result is AppRepository.AddResult.Ok)
         assertEquals(10_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         val transactions = repo.db.transactions().all()
         val prices = repo.db.prices().all()
@@ -128,7 +140,7 @@ class ReceiptRepositoryTest {
         val invalid = entry("Telur", 6_000L, 3_000L)
         val result = repo.addReceiptTransactionsAtomically(listOf(valid, invalid))
 
-        assertTrue(result is AppRepository.AddResult.Error)
+        assertReceiptError(result, "Data harga barang")
         assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         assertTrue(repo.db.transactions().all().isEmpty())
         assertTrue(repo.db.prices().all().isEmpty())
@@ -143,7 +155,7 @@ class ReceiptRepositoryTest {
             )
         )
 
-        assertTrue(result is AppRepository.AddResult.Error)
+        assertReceiptError(result, "Kategori untuk barang")
         assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         assertTrue(repo.db.transactions().all().isEmpty())
         assertTrue(repo.db.prices().all().isEmpty())

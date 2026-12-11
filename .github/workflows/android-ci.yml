@@ -1,9 +1,11 @@
 name: Android CI
 
 on:
+  # Branches with open PRs run through pull_request only, avoiding duplicate CI.
+  # The main branch still receives a post-merge push verification.
   push:
     branches:
-      - "**"
+      - main
   pull_request:
     branches:
       - main
