@@ -73,14 +73,22 @@ class ReceiptTest {
     fun guessCategory_basics() {
         assertEquals(16, guessCategoryId("GAS LPG 3KG"))
         assertEquals(17, guessCategoryId("AQUA GALON"))
-        assertEquals(1, guessCategoryId("BERAS 5KG"))
+        assertEquals(-1000, guessCategoryId("BERAS 5KG"))
         assertEquals(2, guessCategoryId("PERTALITE"))
         assertEquals(19, guessCategoryId("ROKOK KRETEK"))
         // "SABUN MANDI" sekarang ditebak ke Perawatan Diri (28), bukan
         // Rumah Tangga — resolusi keluhan Vaseline 2026-12-06. Sabun CUCI
         // tetap Rumah Tangga (6).
         assertEquals(28, guessCategoryId("SABUN MANDI"))
-        assertEquals(6, guessCategoryId("SABUN CUCI PIRING"))
+        assertEquals(-1042, guessCategoryId("SABUN CUCI PIRING"))
+        assertEquals(-1001, guessCategoryId("WORTEL SEGAR"))
+        assertEquals(-1002, guessCategoryId("AYAM POTONG"))
+        assertEquals(-1007, guessCategoryId("GOFOOD MAKAN SIANG"))
+        assertEquals(-1030, guessCategoryId("TOKEN LISTRIK"))
+        assertEquals(-1032, guessCategoryId("TAGIHAN INDIHOME"))
+        assertEquals(-1122, guessCategoryId("POPOK BAYI"))
+        assertEquals(-1161, guessCategoryId("MAKANAN KUCING"))
+
     }
 
     @Test
