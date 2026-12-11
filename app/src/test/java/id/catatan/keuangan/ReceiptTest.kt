@@ -1,6 +1,10 @@
 package id.catatan.keuangan
 
 import id.catatan.keuangan.util.guessCategoryId
+import id.catatan.keuangan.util.guessReceiptDate
+import id.catatan.keuangan.util.guessReceiptTotal
+import id.catatan.keuangan.util.parseReceiptDateText
+import id.catatan.keuangan.util.parseReceiptTotalLine
 import id.catatan.keuangan.util.mergeReceiptStrips
 import id.catatan.keuangan.util.mergeReceiptStripsAll
 import id.catatan.keuangan.util.parseReceiptLine
@@ -72,6 +76,28 @@ class ReceiptTest {
     @Test
     fun parseReceiptLine_overflowQuantityTimesUnitPriceIsRejected() {
         assertNull(parseReceiptLine("BULK ITEM 2147483647x 1000000000000"))
+    }
+
+    @Test
+    fun receiptTotal_ignoresSubtotalTaxAndDiscountAndUsesLastGrandTotal() {
+        assertNull(parseReceiptTotalLine("SUBTOTAL 100.000"))
+        assertNull(parseReceiptTotalLine("SUB TOTAL 100.000"))
+        assertNull(parseReceiptTotalLine("TOTAL PPN 11.000"))
+        assertNull(parseReceiptTotalLine("TOTAL DISKON 5.000"))
+        assertEquals(
+            95_000L,
+            guessReceiptTotal(listOf("SUBTOTAL 100.000", "TOTAL 100.000", "GRAND TOTAL Rp 95.000"))
+        )
+    }
+
+    @Test
+    fun receiptDate_supportsIndonesianDayFirstAndIsoFormats() {
+        assertEquals("2026-12-11", parseReceiptDateText("Tanggal 11/12/2026 14:55"))
+        assertEquals("2026-12-11", parseReceiptDateText("2026-12-11"))
+        assertEquals("2026-12-11", parseReceiptDateText("11 Desember 2026"))
+        assertEquals("2026-12-11", parseReceiptDateText("11-12-26"))
+        assertNull(parseReceiptDateText("Tanggal 31/02/2026"))
+        assertEquals("2026-12-11", guessReceiptDate(listOf("TOKO MAJU", "11/12/2026 14:55")))
     }
 
     @Test
