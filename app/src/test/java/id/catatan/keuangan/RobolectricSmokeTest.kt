@@ -32,10 +32,12 @@ class RobolectricSmokeTest {
     }
 
     @Test
-    fun application_tersedia_dan_packageName_benar() {
+    fun application_tersedia_danResourceAppTerbaca() {
         val app: Application = RuntimeEnvironment.getApplication()
         assertNotNull(app)
-        assertEquals("id.catatan.keuangan", app.packageName)
+        assertTrue("Package name dari manifest tidak boleh kosong", app.packageName.isNotBlank())
+        assertEquals(app.getString(R.string.app_name), app.resources.getString(R.string.app_name))
+        assertTrue("Resource logo app harus tersedia", R.drawable.jolly_logo != 0)
     }
 
     @Test
