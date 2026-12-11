@@ -328,7 +328,7 @@ interface BudgetDao {
     @Query("SELECT * FROM budgets ORDER BY month, categoryId") fun allFlow(): Flow<List<Budget>>
     @Query("SELECT * FROM budgets") suspend fun all(): List<Budget>
     @Query("SELECT * FROM budgets WHERE categoryId = :catId AND month = :month AND (:space IS NULL OR space = :space) AND (:owner IS NULL OR owner = :owner) ORDER BY id DESC LIMIT 1")
-    suspend fun one(catId: Long, month: String, space: String?, owner: String?): Budget?
+    suspend fun one(catId: Long, month: String, space: String? = null, owner: String? = null): Budget?
     @Query("SELECT * FROM budgets WHERE categoryId = :catId AND month = :month AND owner = :owner AND space = :space ORDER BY id DESC")
     suspend fun byScope(catId: Long, month: String, owner: String, space: String): List<Budget>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(b: Budget): Long
