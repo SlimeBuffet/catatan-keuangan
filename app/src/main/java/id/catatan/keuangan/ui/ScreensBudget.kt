@@ -86,29 +86,28 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
         val spent = mutableMapOf<Long, Long>()
         val carried = mutableMapOf<Long, Long>()
         val suggest = mutableMapOf<Long, Long>()
-        val spaceFilter: String? = when (ownerFilter) {
-            "semua" -> null
-            "bersama" -> "bersama"
-            "suami" -> "pribadi_suami"
-            "istri" -> "pribadi_istri"
-            else -> null
-        }
         for (b in budgets) {
             if (ownerFilter != "semua" && b.owner != ownerFilter) continue
-            spent[b.categoryId] = vm.repo.spentForCategory(b.categoryId, month, spaceFilter)
-            carried[b.categoryId] = vm.repo.carriedInFor(b.categoryId, month, b.space, b.owner)
-            suggest[b.categoryId] = vm.repo.suggestLimit(b.categoryId, month, spaceFilter)
+            // Key by budget row ID: one category may have separate limits in
+            // multiple spaces or for multiple owners in the same month.
+            spent[b.id] = vm.repo.spentForCategory(b.categoryId, month, b.space)
+            carried[b.id] = vm.repo.carriedInFor(b.categoryId, month, b.space, b.owner)
+            suggest[b.id] = vm.repo.suggestLimit(b.categoryId, month, b.space)
         }
         spentState.value = spent
         carriedState.value = carried
         suggestState.value = suggest
-        // Ringkasan bulan lalu
+        // Ringkasan bulan lalu mengikuti filter pemilik dan space tiap budget.
         val prev = YearMonth.parse(month).minusMonths(1).toString()
         val prevBudgets = vm.repo.budgetsForMonth(prev)
-        var pLimit = 0L; var pSpent = 0L
-        for (b in prevBudgets) {
-            pLimit += b.limitAmount
-            pSpent += vm.repo.spentForCategory(b.categoryId, prev, spaceFilter)
+            .filter { ownerFilter == "semua" || it.owner == ownerFilter }
+        var pLimit = 0L
+        var pSpent = 0L
+        for (b in prevBudgets) pLimit += b.limitAmount
+        // The same category/space can have separate owners' limits; count its
+        // actual spending only once in the aggregate summary.
+        for (b in prevBudgets.distinctBy { it.categoryId to it.space }) {
+            pSpent += vm.repo.spentForCategory(b.categoryId, prev, b.space)
         }
         lastMonthState.value = Triple(pLimit, pSpent, pLimit - pSpent)
         loaded = true
@@ -171,8 +170,8 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
             item { EmptyState("Belum ada batas belanja di bulan ini. Tambahkan batas untuk kategori yang sering dipakai.") }
         } else {
             items(withBudget) { (cat, budget) ->
-                val spent = spentState.value[cat.id] ?: 0L
-                val carried = carriedState.value[cat.id] ?: 0L
+                val spent = spentState.value[budget.id] ?: 0L
+                val carried = carriedState.value[budget.id] ?: 0L
                 val remaining = budgetRemaining(budget.limitAmount, spent, carried)
                 // P1-20: "Minggu" = sisa hari sampai Minggu (bukan selalu 7).
                 val daysLeft = if (period == "minggu") {
@@ -180,7 +179,7 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
                 } else daysLeftInMonth()
                 val perDay = budgetPerDay(remaining, daysLeft)
                 val status = budgetStatus(spent, budget.limitAmount + carried)
-                val suggest = suggestState.value[cat.id] ?: 0L
+                val suggest = suggestState.value[budget.id] ?: 0L
                 val parentName = cat.parentId?.let { pid -> categories.firstOrNull { it.id == pid }?.name }
                 Card(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -328,7 +327,10 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
         var limit by remember { mutableStateOf(addLimit) }
         var owner by remember { mutableStateOf(addOwner) }
         var limitError by remember { mutableStateOf<String?>(null) }
-        val suggestForSel = suggestState.value[selCat] ?: 0L
+        var suggestForSel by remember { mutableStateOf(0L) }
+        LaunchedEffect(selCat, month, settings.activeSpace) {
+            suggestForSel = vm.repo.suggestLimit(selCat, month, settings.activeSpace)
+        }
         val byId = categories.associateBy { it.id }
         AlertDialog(
             onDismissRequest = { showAdd = false; addCategoryId = null },
