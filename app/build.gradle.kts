@@ -1,0 +1,217 @@
+// app/build.gradle.kts — Catatan Keuangan (Android native), code 6.
+// SEMUA versi di-pin di gradle/libs.versions.toml (satu-satunya sumber versi,
+// sinkron dengan tools/roots-stage2.json). Closure diunduh ke maven-local/
+// oleh: python3 tools/fetch-deps.py --roots tools/roots-stage2.json
+// CATATAN SANDBOX: proses Java di VM ini tidak bisa membuka soket TCP
+// (other_tcp=Deny). Karena itu:
+//  - Kompilasi Kotlin sudah in-process (gradle.properties).
+//  - Room diminta menghasilkan kode Kotlin (room.generateKotlin) agar tidak
+//    ada sumber Java hasil KSP yang memaksa javac fork.
+//  - Semua tugas JavaCompile dipaksa in-process (options.isFork = false),
+//    karena javac fork memakai Gradle Worker Daemon via soket loopback.
+// UPGRADE code 6 (UPGRADE-PREP.md): Kotlin 2.3.21 + KSP 2.3.15, AGP 9.5.3,
+// Gradle 9.9.3, Compose BOM 2026.06.01, compileSdk/targetSdk 36, Room 2.8.5.
+import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.testing.Test
+
+plugins {
+    alias(libs.plugins.android.application)
+    // AGP 9.0+ SUDAH mengandung dukungan Kotlin bawaan (kotl.in/gradle/agp-built-in-kotlin):
+    // plugin 'org.jetbrains.kotlin.android' DILARANG dipakai lagi — AGP menolak
+    // build bila plugin itu masih diterapkan. Plugin compiler compose +
+    // serialization + KSP tetap diterapkan sendiri di bawah.
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+}
+
+android {
+    namespace = "id.catatan.keuangan"
+    // compileSdk 36 + build-tools 36.0.0 diunduh via curl ke SDK lokal
+    // (platform-36-ext19, build-tools_r36_linux) karena sdkmanager tidak
+    // jalan di sandbox ini. BOM 2026.12.00 butuh compileSdk 37 — platform-37
+    // tidak tersedia di repo SDK publik (UPGRADE-PREP.md §2.2), jadi BOM
+    // ditahan di 2026.06.01.
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+
+    defaultConfig {
+        applicationId = "id.catatan.keuangan"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 8 // Arah C "Kontemporer" (code 8)
+        versionName = "1.0.0"
+        // Hanya dua ABI ARM yang dipakai HP Android modern (POCO arm64).
+        // x86/x86_64 dibuang: ML Kit membawa ~11 MB native lib per ABI.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    // Signing release — kredensial HANYA dari environment, tidak pernah
+    // ditulis di file. Keystore: ~/workspace/apk-catatan-keuangan/release.keystore
+    // (alias "keuangan"). Build release dijalankan dengan:
+    //   KEYSTORE_PASSWORD=<redacted>
+    //       ./tools/run-gradle.sh assembleRelease bundleRelease
+    // Tanpa keystore yang sama + password yang sama, aplikasi TIDAK BISA
+    // di-update di Play Store nanti. Simpan keduanya baik-baik.
+    signingConfigs {
+        create("release") {
+            // file() di sini relatif ke direktori modul app/, jadi keystore
+            // di root proyek ditulis "../release.keystore".
+            storeFile = file("../release.keystore")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS") ?: "keuangan"
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
+        // Debug dipasangkan ke keystore proyek (debug.keystore) — BUKAN ke
+        // ~/.android/debug.keystore bawaan Android. Alasannya (2026-12-06):
+        // kunci debug bawaan tinggal di /root/.android yang TIDAK persisten
+        // (hilang saat VM di-reset), sehingga build code 5 memakai kunci
+        // debug yang BERBEDA dengan code 4 — update langsung dari code 4
+        // ke code 5 ditolak Android ("signatures do not match") dan
+        // pengguna harus hapus dulu + pulihkan dari cadangan. Dengan
+        // keystore proyek ini (tersimpan di ~/workspace yang persisten),
+        // code 6+ memakai kunci yang SAMA dengan code 5 dan bisa ditimpa
+        // langsung. Ini kunci DEBUG bawaan Android (alias androiddebugkey,
+        // password "android" — kredensial default publik, bukan rahasia),
+        // BUKAN keystore release: Play Store tetap butuh keystore release
+        // + password pilihan pengguna nanti.
+        getByName("debug") {
+            storeFile = file("../debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+        release {
+            // Kecilkan: R8 buang kode tak terpakai + hapus resource tak terpakai.
+            // Keep rules: app/proguard-rules.pro (+ aturan bawaan tiap pustaka).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    // Lint (code 6): lint-gradle 32.5.3 SUDAH ada di repo Maven lokal
+    // (diunduh via fetch-deps.py 2026-12-07) dan `lintDebug` jalan —
+    // hasil: 1 error (false positive MissingClass InitializationProvider,
+    // kelasnya ADA di classes9.dex) + 32 warning + 18 hint.
+    // checkReleaseBuilds tetap false supaya assembleRelease tidak
+    // diblokir lint; jalankan lintDebug manual sebagai gerbang.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    // AGP 9 (Kotlin bawaan): kotlinOptions{} sudah tidak ada — target JVM
+    // diatur lewat ekstensi kotlin/compilerOptions.
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.material3)
+    implementation(libs.material.icons.extended)
+    implementation(libs.activity.compose)
+    implementation(libs.core.ktx)
+
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.navigation.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
+    implementation(libs.datastore.preferences)
+
+    testImplementation(libs.junit)
+
+    // Gelombang 1 (2026-12-07): Robolectric + MockK + Roborazzi — pin eksak
+    // di gradle/libs.versions.toml. Code 6: flag -Xskip-metadata-version-check
+    // DIHAPUS (Kotlin 2.3.21 sudah membaca metadata 2.2/2.3) dan constraint
+    // runtime 1.8.0 DIHAPUS (BOM 2026.06.01 sudah membawa runtime 1.11.x).
+    testImplementation(libs.robolectric)
+    testImplementation(libs.mockk)
+    testImplementation(libs.roborazzi)
+    // Artefak Compose untuk test screenshot: ui-test-junit4 = createComposeRule();
+    // roborazzi-compose = overload captureRoboImage() untuk konten Compose.
+    testImplementation(libs.ui.test.junit4)
+    testImplementation(libs.roborazzi.compose)
+}
+
+// Room: hasilkan kode Kotlin (bukan Java) agar tidak ada javac fork.
+ksp {
+    arg("room.generateKotlin", "true")
+}
+
+// javac in-process: jangan fork Gradle Worker Daemon (butuh soket TCP).
+afterEvaluate {
+    tasks.withType<JavaCompile>().configureEach {
+        options.isFork = false
+    }
+}
+
+// Gelombang 1 — classpath runtime test ter-resolve untuk gerbang JUnitCore.
+// tools/run-unit-tests.sh TIDAK boleh menebak daftar jar: task ini menulis
+// file-file ter-resolve Gradle (jar + AAR, satu path per baris) ke
+// app/build/tmp/junit-classpath.txt, lalu run-unit-tests.sh membacanya
+// (AAR diekstrak classes.jar-nya, seperti pola lama di script itu).
+// Dijalankan otomatis oleh run-unit-tests.sh bila berkasnya belum ada /
+// lebih tua dari app/build.gradle.kts. --offline, dari maven-local.
+// CATATAN code 6 (AGP 9.5.3): resolve langsung
+// configurations.debugUnitTestRuntimeClasspath.files GAGAL — ambiguitas
+// varian project ':app' (android-classes-jar vs apk vs bundle-apks vs
+// android-packaged-dependencies; tidak ada yang mendeklarasikan
+// category=library / kotlin.platform.type yang diminta consumer KGP 2.3).
+// Classpath task Test sendiri lolos karena AGP mengonfigurasi artifact view
+// task itu dengan atribut yang tepat — jadi ambil dari task testDebugUnitTest.
+tasks.register("printDebugUnitTestRuntimeClasspath") {
+    val testTask = tasks.named<Test>("testDebugUnitTest")
+    doLast {
+        val cp = testTask.get().classpath
+        val out = layout.buildDirectory.file("tmp/junit-classpath.txt").get().asFile
+        out.parentFile.mkdirs()
+        out.writeText(cp.files.joinToString("\n") { it.absolutePath } + "\n")
+        println("[printDebugUnitTestRuntimeClasspath] ${cp.files.size} berkas -> $out")
+    }
+}
+
+// Upaya perbaikan gerbang testDebugUnitTest (lihat PIPELINE.md §6.4):
+// worker test Gradle mati sebelum test jalan (NPE resultProcessor null);
+// satu worker + forkEvery=1 dipaksa agar tidak ada worker paralel yang
+// berebut IPC loopback. Bila tetap gagal, gerbang pengganti yang sah adalah
+// eksekusi JUnit langsung lewat tools/run-unit-tests.sh.
+tasks.withType<Test>().configureEach {
+    maxParallelForks = 1
+    forkEvery = 1
+    testLogging {
+        events("passed", "failed", "skipped")
+        showStandardStreams = false
+    }
+}

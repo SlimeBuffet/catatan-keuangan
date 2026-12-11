@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Aplikasi offline total: tolak izin jaringan yang masuk dari dependensi
+         transitif ML Kit (com.google.android.datatransport). -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.CatatanKeuangan">
+        <!-- ML Kit HANYA dipakai Foto Struk, jadi jangan diinisialisasi saat
+             aplikasi dibuka: penyedia ini jalan sebelum MainActivity dan bisa
+             menutup aplikasi sebelum layar pertama tampil. Sebagai gantinya
+             ML Kit diinisialisasi malas di FotoStruk (MlKit.initialize). -->
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
+        <!-- EmojiCompat tidak pernah dipakai aplikasi ini; matikan
+             inisialisasinya lewat App Startup supaya tidak jalan saat dibuka.
+             Meta-data ini BERSARANG di dalam InitializationProvider di
+             manifest pustaka, jadi tools:node="remove" harus ditulis di dalam
+             deklarasi provider yang sama (pola resmi App Startup) — versi
+             sebelumnya yang ditulis sejajar <application> tidak cocok dan
+             tidak menghapus apa-apa (terbukti di APK release pertama). -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Tautan undangan pasangan: catatankeuangan://undang?token=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="catatankeuangan" android:host="undang" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
