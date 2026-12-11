@@ -118,7 +118,8 @@ class ReceiptRepositoryTest {
         assertEquals(2, transactions.size)
         assertEquals(2, prices.size)
         assertEquals(5_000L, transactions.sumOf { it.amount })
-        assertTrue(prices.all { it.transactionId in transactions.map { tx -> tx.id } })
+        val transactionIds = transactions.map { it.id }.toSet()
+        assertTrue(prices.all { price -> price.transactionId != null && price.transactionId in transactionIds })
     }
 
     @Test
