@@ -78,7 +78,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -425,8 +424,6 @@ fun CategoryIconChip(iconName: String, colorHex: String, sizeDp: Int = 40) {
  */
 private val officialBrandLogoResources = mapOf(
     "bca" to R.drawable.logo_bca,
-    "gopay" to R.drawable.logo_gopay,
-    "shopeepay" to R.drawable.logo_shopeepay,
     "jago" to R.drawable.logo_jago,
     "spotify" to R.drawable.logo_spotify,
     "netflix" to R.drawable.logo_netflix,
