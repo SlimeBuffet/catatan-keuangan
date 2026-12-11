@@ -97,7 +97,7 @@ class ReceiptRepositoryTest {
         )
 
         assertTrue(result is AppRepository.AddResult.Error)
-        assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance)
+        assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         assertTrue(repo.db.transactions().all().isEmpty())
         assertTrue(repo.db.prices().all().isEmpty())
     }
@@ -112,7 +112,7 @@ class ReceiptRepositoryTest {
         )
 
         assertTrue(result is AppRepository.AddResult.Ok)
-        assertEquals(10_000L, repo.db.wallets().byId(walletId)?.balance)
+        assertEquals(10_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         val transactions = repo.db.transactions().all()
         val prices = repo.db.prices().all()
         assertEquals(2, transactions.size)
@@ -129,7 +129,7 @@ class ReceiptRepositoryTest {
         val result = repo.addReceiptTransactionsAtomically(listOf(valid, invalid))
 
         assertTrue(result is AppRepository.AddResult.Error)
-        assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance)
+        assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         assertTrue(repo.db.transactions().all().isEmpty())
         assertTrue(repo.db.prices().all().isEmpty())
     }
@@ -144,7 +144,7 @@ class ReceiptRepositoryTest {
         )
 
         assertTrue(result is AppRepository.AddResult.Error)
-        assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance)
+        assertEquals(15_000L, repo.db.wallets().byId(walletId)?.balance ?: -1L)
         assertTrue(repo.db.transactions().all().isEmpty())
         assertTrue(repo.db.prices().all().isEmpty())
     }
