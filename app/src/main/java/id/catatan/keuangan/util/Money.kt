@@ -385,7 +385,7 @@ fun guessCategoryId(itemName: String): Int {
         listOf("jajan", "coklat", "permen", "es krim", "ciki").any { n.contains(it) } -> 18
         listOf("baju", "celana", "kaos", "sepatu", "sandal").any { n.contains(it) } -> 9
         listOf("sabun", "deterjen", "pembersih", "tisu").any { n.contains(it) } -> 6
-        else -> 3 // Belanja; pengguna tetap dapat mengoreksi sebelum disimpan.
+        else -> -1300 // Perlu Ditinjau; jangan menebak kategori untuk OCR yang tidak dikenali.
     }
 }
 
