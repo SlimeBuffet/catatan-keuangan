@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -329,10 +330,15 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
         var owner by remember { mutableStateOf(addOwner) }
         var limitError by remember { mutableStateOf<String?>(null) }
         var suggestForSel by remember { mutableStateOf(0L) }
+        var showCategoryPicker by remember { mutableStateOf(false) }
+        var categorySearch by remember { mutableStateOf("") }
         LaunchedEffect(selCat, month, settings.activeSpace) {
             suggestForSel = vm.repo.suggestLimit(selCat, month, settings.activeSpace)
         }
         val byId = categories.associateBy { it.id }
+        val categoryOptions = broadCategoriesForPicker(keluarCats, "keluar")
+        val selectedCategory = categoryOptions.firstOrNull { it.id == selCat }
+            ?: categoryOptions.firstOrNull { it.id == (byId[selCat]?.parentId ?: selCat) }
         AlertDialog(
             onDismissRequest = { showAdd = false; addCategoryId = null },
             title = { Text("Tambah batas belanja") },
@@ -340,17 +346,15 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
                 Column {
                     Text("Kategori", fontWeight = FontWeight.Bold)
                     SpacerH(4)
-                    val opts = withoutBudget.ifEmpty { keluarCats }
-                    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(opts) { c ->
-                            val parent = c.parentId?.let { byId[it] }
-                            FilterChip(
-                                selected = selCat == c.id,
-                                onClick = { selCat = c.id },
-                                label = { Text(if (parent != null) "${parent.name} › ${c.name}" else c.name) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = BiruMuda, selectedLabelColor = Navy)
-                            )
+                    OutlinedButton(
+                        onClick = { categorySearch = ""; showCategoryPicker = true },
+                        modifier = Modifier.fillMaxWidth().height(52.dp)
+                    ) {
+                        selectedCategory?.let {
+                            CategoryIconChip(it.icon, it.color, 30)
+                            Spacer(Modifier.width(8.dp))
                         }
+                        Text(selectedCategory?.name ?: "Pilih kategori")
                     }
                     SpacerH(8)
                     AmountField(
@@ -404,6 +408,51 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
             dismissButton = { TextButton(onClick = { showAdd = false; addCategoryId = null }) { Text("Batalkan") } },
             shape = DialogShape
         )
+        if (showCategoryPicker) {
+            val query = categorySearch.trim()
+            val filtered = categoryOptions.filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
+            AlertDialog(
+                onDismissRequest = { showCategoryPicker = false },
+                title = { Text("Pilih kategori") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = categorySearch,
+                            onValueChange = { categorySearch = it },
+                            label = { Text("Cari kategori") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        SpacerH(8)
+                        if (filtered.isEmpty()) {
+                            Text("Kategori tidak ditemukan. Coba kata lain.")
+                        } else {
+                            LazyColumn(modifier = Modifier.height(320.dp)) {
+                                items(filtered, key = { it.id }) { category ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable {
+                                                selCat = category.id
+                                                showCategoryPicker = false
+                                            }
+                                            .padding(vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CategoryIconChip(category.icon, category.color, 36)
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(category.name, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showCategoryPicker = false }) { Text("Tutup") } },
+                shape = DialogShape
+            )
+        }
     }
 }
 
