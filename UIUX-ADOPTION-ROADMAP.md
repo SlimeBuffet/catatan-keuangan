@@ -30,13 +30,15 @@
 
 ## Phase 1 — Product navigation and visual standard
 
+**Implementation note (12 Dec 2026):** The budget creation category selector has been changed from a horizontal chip row to a searchable selector using the same broad parent taxonomy as transaction entry. This is a source-level change only; no device screenshot or TalkBack result is claimed.
+
 **Goal:** same visual language, easier navigation, no redesign churn.
 
 1. Prototype four compact primary destinations: Beranda, Transaksi, Anggaran, Laporan.
 2. Move secondary destinations to an explicit secondary navigation area/contextual paths.
 3. Add responsive NavigationRail/persistent drawer for wide windows.
 4. Standardize typography, spacing, buttons, fields, cards, status and empty/error/loading components.
-5. Replace horizontal chip rows for large lists with searchable grouped selectors.
+5. Replace horizontal chip rows for large lists with searchable grouped selectors. **Budget creation selector is now implemented in source**; visual and accessibility verification remains open.
 6. Create screenshot set at 360dp, 393–412dp, 600–840dp and 840dp+, font scale 1.0/1.3/1.5.
 
 **Exit criteria**

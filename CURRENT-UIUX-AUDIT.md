@@ -31,7 +31,7 @@ These scores indicate estimated alignment based on source evidence only.
 | Navigation / IA | 2.0 | Needs work | 9 primary drawer destinations plus 3 secondary; no adaptive bottom navigation or rail |
 | Dashboard hierarchy | 3.0 | Partial pass | Clear money-first summary and quick actions; metric definition is ambiguous and widget density is fixed |
 | Transaction entry | 3.0 | Partial pass | Amount/category/wallet/date flow exists; draft state and direct DAO access remain concerns |
-| Category discovery | 3.5 | Partial pass | Broad searchable picker in transaction/receipt flows; budget add uses a horizontal chip picker |
+| Category discovery | 3.5 | Partial pass | Transaction/receipt and budget creation now use broad searchable category selection; device/usability validation remains open |
 | Receipt OCR | 3.0 | Partial pass | Camera/gallery, on-device OCR, up to 8 images and review; no crop/perspective/confidence/durable draft |
 | Charts / reporting | 2.5 | Partial pass | Custom bar/donut charts, visible labels and some descriptions; not every mark is independently accessible/drillable |
 | Accessibility | 2.0 | Needs evidence | Some 48dp rows and chart descriptions; no complete TalkBack/device-scale evidence |
@@ -242,7 +242,7 @@ Latest Actions run associated with baseline commit:
 - Android lint: success.
 - Test report artifact was not produced because test compilation failed.
 
-The source patch in this audit fixes the missing import, removes contradictory same-input assertions, removes brand/individual-item examples from the broad taxonomy test cases and aligns motor classifier output to the broad parent category. A new CI run must confirm the patch; no test is claimed to pass until the new run completes.
+The source patch in the audit commit fixes the missing import, removes contradictory same-input assertions, removes brand/individual-item examples from the broad taxonomy test cases and aligns motor classifier output to the broad parent category. The latest budget screen change also replaces the long horizontal category chip row with a searchable broad-category picker. A new CI run must confirm all changes; no test is claimed to pass until the run completes.
 
 ---
 
@@ -260,7 +260,7 @@ The source patch in this audit fixes the missing import, removes contradictory s
 | UX-008 | P1 | No complete edge-to-edge/IME verification | API 35/36 device screenshot and keyboard walkthrough |
 | UX-009 | P1 | TalkBack and touch target audit incomplete | Screen-by-screen accessibility evidence |
 | UX-010 | P1 | Strings mostly hardcoded | Resource-based content, plural/format tests |
-| UX-011 | P1 | Budget category selection remains horizontal chips | Searchable grouped picker and 360dp/large-font test |
+| UX-011 | P1 | Budget category selection was horizontal chips | Searchable broad picker implemented in source on the latest branch; 360dp/large-font and TalkBack validation still required |
 | UX-012 | P1 | Chart drill-down and per-mark accessibility incomplete | Accessible data table/list and chart interaction tests |
 | UX-013 | P1 | Receipt crop/rotation/confidence/draft/duplicate controls incomplete | Receipt corpus tests and failure/retry tests |
 | UX-014 | P2 | No Macrobenchmark/Baseline Profile | Cold start, navigation and long-list benchmark results |
