@@ -11,8 +11,8 @@ From a private directory outside the repository:
 ```bash
 umask 077
 keytool -genkeypair -v \
-  -keystore catatan-keuangan-release.p12 \
-  -storetype PKCS12 \
+  -keystore catatan-keuangan-release.jks \
+  -storetype JKS \
   -alias keuangan \
   -keyalg RSA -keysize 3072 -validity 10000
 ```
