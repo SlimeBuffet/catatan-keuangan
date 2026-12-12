@@ -398,7 +398,7 @@ private fun DonutChart(parts: List<DonutPart>, total: Long, onSelectCategory: (L
 @Composable
 private fun PriceTracker(vm: AppViewModel) {
     val configuration = LocalConfiguration.current
-    val locale = configuration.locales[0] ?: java.util.Locale.getDefault()
+    val locale = configuration.locales[0]
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val entriesState = remember { mutableStateOf<List<PriceEntry>>(emptyList()) }
     var detailKey by remember { mutableStateOf<String?>(null) }
