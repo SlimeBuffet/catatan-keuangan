@@ -34,8 +34,6 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # The action defaults to the obsolete "tools" SDK package.
-          # Install only supported packages below.
           packages: ''
 
       - name: Install Android SDK packages
@@ -59,9 +57,12 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
-      - name: Verify Room schema snapshot
+      - name: Verify generated Room schema snapshot
         if: success()
-        run: test -n "$(find app/schemas -type f -name '2.json' -print -quit)"
+        run: |
+          snapshot="app/schemas/id.catatan.keuangan.data.AppDatabase/2.json"
+          test -s "$snapshot"
+          python3 -c 'import json; p="app/schemas/id.catatan.keuangan.data.AppDatabase/2.json"; d=json.load(open(p)); db=d["database"]; names={e["tableName"] for e in db["entities"]}; assert db["version"] == 2, db["version"]; assert db.get("identityHash"); assert {"profiles", "categories", "transactions"}.issubset(names), names; print(f"Room schema v{db[\"version\"]}: {len(names)} entities, JSON valid")'
 
       - name: Upload Room schema snapshots
         if: always()
@@ -69,7 +70,7 @@ jobs:
         with:
           name: catatan-keuangan-room-schemas
           path: app/schemas/**
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload unit test reports
         if: always()

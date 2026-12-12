@@ -7,49 +7,57 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan lulus produksi.** Unit test, APK debug dan lint harus lulus pada HEAD terbaru. Pengujian perangkat fisik, TalkBack, upgrade database nyata, restore end-to-end dan pengukuran performa juga belum dilakukan.
+**Belum dinyatakan lulus produksi.** Semua klaim PASS harus merujuk pada GitHub Actions untuk HEAD terbaru. Pengujian perangkat fisik, TalkBack, upgrade database nyata, restore end-to-end dan pengukuran performa belum dilakukan.
 
-Jangan memakai hasil run dari SHA lama yang dibatalkan atau diganti untuk menyatakan HEAD terbaru lulus. Link CI yang terpasang pada status PR adalah acuan terkini.
+## 2. Perbaikan yang tersedia pada branch
 
-## 2. Perbaikan pada siklus audit
-
-- Default category test untuk OCR struk memakai kategori seeded yang valid; negative cases memeriksa pesan penolakan spesifik.
-- Navigasi dikembalikan ke drawer kiri sesuai keputusan terkunci dalam `PRODUCT.md`; bottom navigation dan rail tidak dipertahankan.
+- Default category test untuk OCR struk memakai kategori seeded yang valid; negative cases memeriksa alasan penolakan yang benar.
+- Navigasi memakai drawer kiri sesuai keputusan `PRODUCT.md`; bottom navigation dan rail tidak dipakai.
 - Beranda memakai “Sisa bulan ini” untuk Masuk bulan berjalan dikurangi Keluar bulan berjalan; itu bukan proyeksi dan bukan total saldo dompet.
-- Ekspor backup baru memakai envelope `.ckbackup` AES-256-GCM dengan kunci PBKDF2-HMAC-SHA256. JSON v1–v4 lama tetap dapat diimpor.
+- Ekspor backup baru memakai envelope `.ckbackup` AES-256-GCM dengan kunci PBKDF2-HMAC-SHA256; JSON v1–v4 lama tetap dapat diimpor.
 - Restore mempertahankan kredensial akun lokal yang sedang login dan memasangkannya dengan profil hasil restore yang cocok; password/PIN tidak pernah diekspor.
-- Pembacaan file backup dibatasi 32 MiB. File yang terlalu besar atau lokasi output yang tidak dapat dibuka harus menghasilkan error.
-- Room schema export diaktifkan melalui KSP dan snapshot schema dikumpulkan sebagai artifact CI. Database version tidak dinaikkan.
-- Workflow PR berjalan melalui event `pull_request`; push verification tetap pada `main` agar tidak ada dua run pada branch PR.
+- Pembacaan file backup dibatasi 32 MiB.
+- Room schema export aktif melalui KSP. CI memeriksa snapshot versi 2 valid dan mengunggah JSON sebagai artifact.
+- `Migration1To2Test` memeriksa penambahan `parentId`, rename kategori, perubahan preset tagihan, pembuatan kategori bawaan, serta tidak tertimpanya kategori custom pada ID bawaan yang berbenturan.
+- Workflow PR berjalan melalui event `pull_request`; push verification dijalankan pada `main`.
 
-## 3. Bukti yang wajib sebelum release
+## 3. Status database dan migrasi
+
+- Database Room tetap pada versi 2. Migrasi yang terdaftar adalah `MIGRATION_1_2`.
+- SQL migration test menguji statement migrasi terhadap skema minimal v1 untuk tabel yang disentuh oleh migrasi. Ini **bukan** pengganti uji migrasi Room end-to-end.
+- Snapshot Room v2 sudah pernah dihasilkan oleh CI dan tersedia sebagai artifact. Snapshot tersebut belum terversi pada branch ini.
+- Snapshot Room v1 historis asli belum ada dalam repository maupun artifact yang tersedia. Snapshot v1 tidak boleh direka dari v2 atau dibuat-buat. Sebelum menambah versi DB baru, temukan snapshot historis yang benar atau bangun fixture database v1 dari aplikasi rilis sebelumnya dan lakukan test upgrade penuh.
+- Jangan menambahkan `fallbackToDestructiveMigration`; database pengguna tidak boleh dihapus diam-diam.
+
+## 4. Bukti yang wajib sebelum release
 
 | Area | Bukti wajib |
 |---|---|
 | Unit test | GitHub Actions unit tests PASS pada HEAD |
 | Build | `:app:assembleDebug` PASS pada HEAD |
 | Lint | `:app:lintDebug` PASS pada HEAD; temuan tersisa ditinjau |
-| Backup encryption | Tes round-trip, wrong password, ciphertext tampering PASS |
+| Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
-| Room schema | Artifact berisi `app/schemas/id.catatan.keuangan.data.AppDatabase/2.json` |
-| Database migration | Snapshot v1/v2 terversi di repository dan migration test lulus sebelum versi DB dinaikkan |
+| Room schema | Artifact v2 valid dihasilkan dan disimpan |
+| Migration SQL | Tes statement 1→2 lulus untuk tabel yang diubah |
+| Room upgrade end-to-end | Fixture DB v1 asli + buka dengan Room v2 + periksa seluruh baris/indeks/foreign key |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
 | Accessibility | TalkBack, font scale 1.0/1.3/1.5, target sentuh dan kontras |
-| Device | Kamera/OCR, restore backup, upgrade dari instalasi lama pada perangkat |
+| Device | Kamera/OCR, restore backup, upgrade instalasi sebelumnya |
 | Performance | Cold start, navigasi, daftar transaksi panjang; Macrobenchmark/Baseline Profile |
 
-## 4. Risiko yang tetap terbuka
+## 5. Risiko yang masih terbuka
 
-- **Database Room belum dienkripsi khusus saat tersimpan.** Hash password/PIN dan enkripsi file backup tidak melindungi file SQLite aktif. Jangan mengaktifkan SQLCipher tanpa migrasi DB yang diuji dan jalur rollback.
-- Room tetap versi 2 dengan migrasi 1→2. Schema export kini aktif, tetapi snapshot v1/v2 dan migration tests harus dikomit sebelum versi DB dinaikkan.
+- **Database Room belum dienkripsi khusus di level aplikasi saat tersimpan.** Enkripsi file backup tidak mengenkripsi SQLite aktif. Jangan mengaktifkan SQLCipher tanpa migrasi DB yang diuji, backup otomatis, dan jalur rollback.
+- Snapshot Room v2 belum terversi pada branch; snapshot v1 historis tidak tersedia.
 - Profil keluarga masih memakai nilai suami/istri, belum stable member IDs dan permission model generik.
 - Tidak ada cloud sync atau sinkronisasi antar-HP; Mode Bersama hanya mengelompokkan data pada perangkat yang sama.
-- Backup v4 menambah `debtPayments`; versi 1–3 tidak memilikinya sehingga histori lama yang tidak ada tidak dapat direkonstruksi.
-- File `.ckbackup` tidak dapat dipulihkan tanpa kata sandi yang dipilih pengguna. File JSON lama tidak terenkripsi dan harus diperlakukan sebagai data finansial sensitif.
+- Backup v4 menambah `debtPayments`; versi 1–3 tidak memilikinya sehingga histori pembayaran yang tidak ada tidak dapat direkonstruksi.
+- File `.ckbackup` tidak dapat dipulihkan tanpa kata sandi yang dipilih pengguna. JSON lama tidak terenkripsi dan harus diperlakukan sebagai data finansial sensitif.
 - CI menghasilkan APK debug, bukan APK release. Release keystore harus dikelola di luar Git.
-- Uji upgrade database dan restore end-to-end dari instalasi lama tetap wajib dilakukan pada perangkat.
+- Uji upgrade DB dan restore end-to-end dari instalasi lama tetap wajib dilakukan pada perangkat.
 
-## 5. Perintah verifikasi
+## 6. Perintah verifikasi
 
 ```bash
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
