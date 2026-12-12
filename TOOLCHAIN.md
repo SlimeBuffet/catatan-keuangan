@@ -1,85 +1,42 @@
 # TOOLCHAIN.md — Catatan Keuangan Android
 
-Panduan toolchain aktif untuk clone baru. Konfigurasi dependency berada di `gradle/libs.versions.toml`; Gradle Wrapper mengunci distribusi build.
+## 1. Pinned build environment
 
-## 1. Versi
-
-| Komponen | Versi |
+| Component | Version |
 |---|---:|
-| JDK CI | Temurin 21 |
+| CI JDK | Temurin 21 |
 | Gradle Wrapper | 9.9.3 |
 | Android Gradle Plugin | 9.5.3 |
-| Kotlin (built-in AGP) | 2.3.21 |
+| Kotlin (AGP built-in) | 2.3.21 |
 | KSP | 2.3.15 |
-| Compose BOM | 2026.06.01 |
-| Room | 2.8.5 |
 | compileSdk / targetSdk | 36 / 36 |
 | Android Build Tools | 36.0.0 |
 | minSdk | 26 |
 
-Library lain dipin di `gradle/libs.versions.toml`. Perubahan versi plugin harus diuji sebagai satu kombinasi: Gradle, AGP, Kotlin, KSP, Compose, dan Room.
+Dependency versions are pinned in `gradle/libs.versions.toml`.
 
-## 2. Menyiapkan Windows
+## 2. Local setup and debug verification
 
-1. Instal JDK 21.
-2. Instal Android SDK Command-line Tools.
-3. Pasang platform dan build tools:
+Install JDK 21 and Android SDK Platform 36 / Build Tools 36.0.0. From repository root:
 
-```powershell
-sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
-sdkmanager --licenses
+```bash
+./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
-4. Atur `ANDROID_HOME` ke folder Android SDK. `ANDROID_SDK_ROOT` dapat menunjuk ke folder yang sama.
-5. Tidak perlu memasang Gradle terpisah. `gradlew.bat` mengunduh Gradle 9.9.3 dan memverifikasi SHA-256 distribusinya.
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`. It is a development artifact, not a production release.
 
-Contoh pemeriksaan:
+## 3. GitHub Actions
 
-```powershell
-java -version
-gradlew.bat --version
-sdkmanager --list_installed
-```
+- `.github/workflows/android-ci.yml`: tests, Room schema checks, debug APK, lint.
+- `.github/workflows/android-release-dry-run.yml`: real minified release APK + AAB builds signed using an ephemeral runner-only key; verifies both signatures; uploads mapping and checksums as NOT FOR DISTRIBUTION.
+- `.github/workflows/android-release.yml`: manual production APK + AAB build using the owner's four Actions secrets; verifies signatures and retains mapping/checksums.
 
-## 3. Build dan test di Windows
+See `PIPELINE.md` and `RELEASE.md` for operational procedures. A dry-run success does not prove that the production keystore or secrets exist.
 
-Dari root repository:
+## 4. Release versioning
 
-```powershell
-gradlew.bat --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
-```
+Follow `VERSIONING.md`. Increment versionCode for each distributed release and maintain semantic versionName. Never reuse a versionCode already distributed.
 
-Untuk build APK debug saja:
+## 5. Limits
 
-```powershell
-gradlew.bat --no-daemon :app:assembleDebug
-```
-
-APK debug berada di `app/build/outputs/apk/debug/app-debug.apk`.
-
-Di Linux/macOS gunakan `./gradlew` dengan task Gradle yang sama.
-
-## 4. CI
-
-Workflow resmi: `.github/workflows/android-ci.yml`.
-
-- Ubuntu runner.
-- JDK Temurin 21.
-- Android SDK Platform 36 dan Build Tools 36.0.0.
-- Gradle Wrapper 9.9.3.
-- Unit test, debug APK build, dan lint.
-
-Workflow menjalankan `./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug`. Jika seluruh langkah berhasil, artifact `catatan-keuangan-debug` diunggah melalui GitHub Actions → run sukses → Artifacts.
-
-## 5. Signing
-
-CI membuat debug keystore sementara. Artifact CI adalah APK debug untuk pengujian/sideload, bukan APK release. Release signing memerlukan keystore pemilik aplikasi yang disimpan di luar repository dan secrets environment. Jangan commit keystore atau password signing.
-
-## 6. Batas verifikasi
-
-CI memeriksa unit test, kompilasi, pembuatan APK debug, dan lint. Keberhasilan CI belum menggantikan:
-- instalasi dan smoke test di perangkat fisik;
-- uji OCR dengan beragam struk;
-- uji backup/restore dengan file nyata;
-- uji upgrade dari database versi sebelumnya;
-- audit enkripsi database lokal dan keamanan saat perangkat hilang.
+CI does not replace physical-device upgrade/install testing, camera/OCR testing, TalkBack, font scaling, process-kill recovery, backup/restore validation, or performance testing. Local Room/SQLite data is not separately encrypted at rest; exported backup files use AES-256-GCM. Android cloud backup and device-transfer backup are intentionally disabled.
