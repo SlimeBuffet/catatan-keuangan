@@ -1,5 +1,6 @@
 package id.catatan.keuangan.data
 
+import androidx.room.withTransaction
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -361,7 +362,9 @@ object BackupCodec {
 /** Ekspor seluruh data Room menjadi BackupDto v4, termasuk histori pembayaran utang. */
 suspend fun exportBackup(repo: AppRepository): BackupDto {
     val s = repo.settings.current()
-    val profiles = repo.db.profiles().all().map {
+    // Keep all Room reads on one database snapshot while users may still edit records.
+    return repo.db.withTransaction {
+        val profiles = repo.db.profiles().all().map {
         ProfileDto(it.id, it.name, it.role, it.email, it.color, it.space)
     }
     val wallets = repo.db.wallets().all().map {
@@ -411,7 +414,7 @@ suspend fun exportBackup(repo: AppRepository): BackupDto {
     val priceEntries = repo.db.prices().all().map {
         PriceEntryDto(it.id, it.itemKey, it.itemName, it.variant, it.quantity, it.unitPrice, it.date, it.source, it.space, it.enteredBy, it.transactionId, it.createdAt)
     }
-    BackupDto(
+        BackupDto(
         version = 4,
         exportedAt = System.currentTimeMillis(),
         mode = s.mode,
@@ -431,7 +434,8 @@ suspend fun exportBackup(repo: AppRepository): BackupDto {
         bills = bills,
         billPayments = billPayments,
         priceEntries = priceEntries
-    )
+        )
+    }
 }
 
 /** Impor: ganti SELURUH data dengan isi file (hanya setelah validasi + konfirmasi). */
