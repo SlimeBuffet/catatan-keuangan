@@ -69,8 +69,6 @@ import kotlin.math.sin
 
 @Composable
 fun LaporanScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
-    val configuration = LocalConfiguration.current
-    val locale = configuration.locales[0] ?: java.util.Locale.getDefault()
     val txs by vm.visibleTransactions.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -399,6 +397,8 @@ private fun DonutChart(parts: List<DonutPart>, total: Long, onSelectCategory: (L
 
 @Composable
 private fun PriceTracker(vm: AppViewModel) {
+    val configuration = LocalConfiguration.current
+    val locale = configuration.locales[0] ?: java.util.Locale.getDefault()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val entriesState = remember { mutableStateOf<List<PriceEntry>>(emptyList()) }
     var detailKey by remember { mutableStateOf<String?>(null) }
