@@ -754,6 +754,9 @@ fun PengaturanScreen(vm: AppViewModel) {
                             vm.showMessage("Data sudah dipulihkan dari file.")
                         } catch (e: Exception) {
                             vm.showMessage("Gagal memulihkan: ${e.message}")
+                            // A Room commit may have completed before a DataStore
+                            // failure. Re-run the durable recovery protocol now.
+                            vm.retryInitialization()
                         }
                         importSummary = null
                         importText = null

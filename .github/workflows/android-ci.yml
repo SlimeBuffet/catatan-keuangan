@@ -57,19 +57,30 @@ jobs:
           # Use the MIT-licensed basic cache provider; do not load the enhanced proprietary cache.
           cache-provider: basic
 
-      - name: Restore committed Room schema snapshots
+      - name: Restore historical Room schema fixtures
         run: |
           app_schema_dir="app/schemas/id.catatan.keuangan.data.AppDatabase"
           v1_schema_dir="app/schemas/id.catatan.keuangan.data.LegacyV1Database"
           test -s "$app_schema_dir/2.json.gz"
           test -s "$v1_schema_dir/1.json.gz"
-          gzip -dc "$app_schema_dir/2.json.gz" > "$app_schema_dir/2.json"
           gzip -dc "$v1_schema_dir/1.json.gz" > "$v1_schema_dir/1.json"
+          python3 - <<'PY'
+          import gzip
+          import json
+          from pathlib import Path
+
+          path = Path("app/schemas/id.catatan.keuangan.data.AppDatabase/2.json.gz")
+          with gzip.open(path, "rt", encoding="utf-8") as stream:
+              schema = json.load(stream)
+          assert schema["database"]["version"] == 2
+          assert schema["database"].get("identityHash")
+          print("Historical Room v2 production schema fixture is present")
+          PY
 
       - name: Run unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
-      - name: Verify Room v1 and v2 schemas against committed snapshots
+      - name: Verify Room v1, v2 and v3 schemas
         if: success()
         run: |
           python3 - <<'PY'
@@ -80,7 +91,7 @@ jobs:
           app_dir = Path("app/schemas/id.catatan.keuangan.data.AppDatabase")
           v1_dir = Path("app/schemas/id.catatan.keuangan.data.LegacyV1Database")
 
-          def load_and_compare(generated_path, committed_path, expected_version):
+          def compare_generated(generated_path, committed_path, expected_version):
               generated = generated_path.read_bytes()
               with gzip.open(committed_path, "rb") as stream:
                   committed = stream.read()
@@ -93,38 +104,55 @@ jobs:
               assert database.get("identityHash"), generated_path
               return database
 
-          v1 = load_and_compare(v1_dir / "1.json", v1_dir / "1.json.gz", 1)
-          v2 = load_and_compare(app_dir / "2.json", app_dir / "2.json.gz", 2)
+          with gzip.open(app_dir / "2.json.gz", "rt", encoding="utf-8") as stream:
+              v2 = json.load(stream)["database"]
+          assert v2["version"] == 2 and v2.get("identityHash")
 
+          v1 = compare_generated(v1_dir / "1.json", v1_dir / "1.json.gz", 1)
           v1_entities = {entity["tableName"]: entity for entity in v1["entities"]}
           v2_entities = {entity["tableName"]: entity for entity in v2["entities"]}
-          assert set(v1_entities) == set(v2_entities), "Room v1/v2 table sets differ"
+
+          v3_path = app_dir / "3.json"
+          assert v3_path.is_file(), "Room v3 KSP schema was not generated"
+          v3_schema = json.loads(v3_path.read_text())
+          v3 = v3_schema["database"]
+          assert v3["version"] == 3 and v3.get("identityHash")
+
+          v3_entities = {entity["tableName"]: entity for entity in v3["entities"]}
           assert len(v1_entities) == 13, len(v1_entities)
+          assert len(v2_entities) == 13, len(v2_entities)
+          assert set(v3_entities) == set(v2_entities) | {"restore_journal"}, (
+              "Room v3 must add only the durable restore_journal table"
+          )
 
-          for table_name in sorted(v1_entities):
-              old = v1_entities[table_name]
-              new = v2_entities[table_name]
-              old_fields = {field["columnName"]: field for field in old["fields"]}
-              new_fields = {field["columnName"]: field for field in new["fields"]}
+          for table_name, old in v2_entities.items():
+              new = v3_entities[table_name]
               assert old["primaryKey"] == new["primaryKey"], table_name
+              assert old["fields"] == new["fields"], (
+                  f"Historical financial table changed during v2->v3: {table_name}"
+              )
+              assert old["createSql"] == new["createSql"], (
+                  f"Historical financial SQL changed during v2->v3: {table_name}"
+              )
 
-              if table_name == "categories":
-                  assert set(new_fields) - set(old_fields) == {"parentId"}
-                  assert set(old_fields) == set(new_fields) - {"parentId"}
-                  for column in old_fields:
-                      assert old_fields[column] == new_fields[column], (
-                          f"Legacy category column changed: {column}"
-                      )
-                  assert new_fields["parentId"].get("notNull", False) is False
-              else:
-                  assert old_fields == new_fields, f"Unexpected v1/v2 fields changed: {table_name}"
-                  assert old["createSql"] == new["createSql"], (
-                      f"Unexpected v1/v2 table SQL changed: {table_name}"
-                  )
+          journal_fields = {
+              field["columnName"] for field in v3_entities["restore_journal"]["fields"]
+          }
+          assert journal_fields == {
+              "id", "mode", "bersamaActive", "activeSpace",
+              "loggedInProfileId", "portfolioName", "lastActiveAt"
+          }, journal_fields
+
+          committed_v3 = app_dir / "3.json.gz"
+          if committed_v3.is_file():
+              compare_generated(v3_path, committed_v3, 3)
+              print("Room v3 generated schema matches its committed compressed snapshot")
+          else:
+              print("Room v3 schema bootstrap: generated and structurally validated; add 3.json.gz from this artifact before release.")
 
           print(
-              "Room schemas verified: v1 fixture and v2 production DB, "
-              f"{len(v1_entities)} tables; categories.parentId is the only schema addition"
+              "Room v1 fixture + v2 historical schema + v3 database verified; "
+              "13 existing tables unchanged and restore_journal added"
           )
           PY
 

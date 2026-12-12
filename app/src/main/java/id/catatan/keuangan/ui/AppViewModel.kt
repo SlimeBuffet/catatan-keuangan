@@ -120,10 +120,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * before the UI exposes settings and financial records.
      */
     fun retryInitialization() {
+        // Switch the UI gate synchronously; do not briefly expose mixed
+        // Room/DataStore state while recovery is scheduled on the ViewModel scope.
+        ready.value = false
+        initializationError.value = null
         viewModelScope.launch {
             initializationMutex.withLock {
-                ready.value = false
-                initializationError.value = null
                 try {
                     repo.recoverPendingRestore()
                     repo.ensureSeeded()

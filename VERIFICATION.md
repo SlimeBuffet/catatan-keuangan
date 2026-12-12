@@ -31,6 +31,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - Beranda memakai “Sisa bulan ini” untuk Masuk bulan berjalan dikurangi Keluar bulan berjalan; itu bukan proyeksi dan bukan total saldo dompet.
 - Ekspor backup baru memakai envelope `.ckbackup` AES-256-GCM dengan kunci PBKDF2-HMAC-SHA256; JSON v1–v4 lama tetap dapat diimpor.
 - Restore mempertahankan kredensial akun lokal yang sedang login dan memasangkannya dengan profil hasil restore yang cocok; password/PIN tidak pernah diekspor.
+- Restore menyimpan `restore_journal` dalam transaksi penggantian Room, memperbarui seluruh preferensi DataStore melalui satu `edit { }`, lalu menghapus journal setelah berhasil. AppViewModel menahan layar finansial sampai startup recovery selesai; kegagalan recovery menampilkan opsi coba lagi.
 - Ekspor backup membaca seluruh tabel Room di dalam satu transaksi baca agar snapshot tidak mencampur data dari waktu berbeda ketika pengguna masih melakukan perubahan.
 - Pembacaan file backup dibatasi 32 MiB.
 - Password/PIN profil lama yang masih memakai salted SHA-256 di-upgrade ke PBKDF2 setelah autentikasi sukses; salah password tidak mengubah hash.
@@ -39,8 +40,8 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - Penambahan saldo dilindungi query DAO atomik dari overflow `Long.MAX_VALUE`. Transfer, pembayaran piutang, pembatalan transaksi, serta pengembalian setoran juga memakai operasi tambah saldo yang memeriksa batas maksimum.
 - Perubahan transaksi barang memperbarui histori harga dalam satu transaksi Room. Transaksi baru dan duplikasi item menyimpan histori terkait bersama transaksi.
 - Pembatalan status lunas tagihan hanya mengubah status setelah transaksi kas terkait berhasil dibalikkan.
-- Room schema export aktif melalui KSP. Snapshot schema Room v2 dan fixture schema v1 terversi dalam bentuk gzip.
-- CI membuka kedua snapshot, membandingkannya byte-per-byte dengan output KSP, lalu memastikan schema v1/v2 memiliki 13 tabel yang sama dan satu-satunya penambahan field adalah `categories.parentId`.
+- Room schema export aktif melalui KSP. Snapshot historis v2 dan fixture v1 disimpan gzip; schema v3 diverifikasi struktural dan artifact run bootstrap pertama harus dikomit sebagai `3.json.gz` sebelum release.
+- CI membandingkan fixture v1 dengan output KSP byte-per-byte, membaca snapshot historis v2, lalu memastikan schema v3 mempertahankan 13 tabel v2 dan hanya menambah `restore_journal`.
 - `Migration1To2Test` menguji SQL migrasi termasuk benturan ID kategori custom 23/24.
 - `RoomMigrationIntegrationTest` membuat database Room v1 dari fixture historis, membuka database itu dengan Room v2 + migrasi produksi, dan memeriksa preservasi transaksi/dompet/kategori custom serta hierarchy kategori dan preset tagihan.
 - Workflow PR memakai event `pull_request`; push verification dijalankan pada `main`.
@@ -53,11 +54,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 3. Bukti database dan migrasi
 
-- Database Room produksi tetap pada versi 2; migrasi terdaftar adalah `MIGRATION_1_2`.
+- Database Room produksi dinaikkan dari versi 2 ke versi 3 melalui `MIGRATION_2_3`; tabel finansial lama tidak diubah.
 - CI #180–#182 masing-masing menjalankan 152 unit tests. CI #186 membuktikan kode `3787af3` dengan 153 tes lulus. Verifikasi lebih baru adalah [CI #187](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48944436470) pada HEAD `eab4b329`: **153 unit tests, 0 failures, 0 errors, 0 skipped**. Angka tersebut dikonfirmasi dari XML test report artifact #187, bukan hanya ringkasan status job.
-- Dalam CI #186, `RoomMigrationIntegrationTest` serta `Migration1To2Test` lulus; dua integration cases memeriksa pembukaan database fixture v1 oleh Room v2, preservasi data, dan perbaikan hirarki/preset.
-- Snapshot v1 adalah fixture tes `LegacyV1Database` yang dibangun dari model entitas v1: 13 tabel sama seperti Room v2 dan tabel kategori tanpa `parentId`. Uji integrasi benar-benar membuka database fixture itu menggunakan Room v2 dan migrasi produksi. Fixture ini **bukan salinan database produksi milik pengguna**; variasi schema dari rilis lama yang pernah terpasang di perangkat nyata tetap perlu diuji saat upgrade.
-- Snapshot v2 adalah schema produksi `AppDatabase`. Keduanya memiliki 13 tabel/entity yang sama; perbedaan schema yang diharapkan hanya kolom nullable `categories.parentId`.
+- `RoomMigrationIntegrationTest` menyiapkan database Room v1 dan membukanya dengan Room v3 melalui migrasi 1→2→3; test tambahan menyiapkan database v2 dan membukanya dengan Room v3.
+- Snapshot v1 adalah fixture `LegacyV1Database` (13 tabel, kategori tanpa `parentId`). Test membukanya dengan Room v3 melalui rantai migrasi produksi 1→2→3. Fixture ini **bukan salinan database produksi milik pengguna**; instalasi lama nyata tetap perlu diuji pada perangkat.
+- Snapshot v2 adalah schema historis produksi sebelum `restore_journal`. Room v3 mempertahankan seluruh 13 tabel dan field v2 tanpa perubahan, lalu menambahkan satu tabel `restore_journal`.
 - Jangan menambah versi database baru sebelum fixture ini tetap lulus dan jika ada perubahan schema selanjutnya, tambahkan migrasi dan fixture berikutnya.
 - Jangan menambahkan `fallbackToDestructiveMigration`; database pengguna tidak boleh dihapus diam-diam.
 
@@ -71,7 +72,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 | Build | `:app:assembleDebug` PASS pada CI #188; APK 46.303.077 bytes, SHA-256 `cd36d39113888e49b32eee1366ad1590fa2467806ce1b01ebf4ae0fa233a3b5c` |
 | Lint | CI #188: `lintDebug` PASS; XML report memuat **20 warning, 0 error, 0 fatal**. Kategori: target/compile SDK/dependency advisories, ChromeOS ABI, launcher XML+PNG, padding launcher, dan file ikon duplikat. Evaluasi upgrade dependency/SDK dilakukan terpisah. |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
-| Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
+| Backup restore | Test journal recovery setelah simulasi process death + test sesi/kredensial/ruang aktif; migrasi v2→v3 diuji langsung |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
 | Accessibility | TalkBack, font scale 1.0/1.3/1.5, target sentuh dan kontras |
 | Device | Kamera/OCR, restore backup, upgrade instalasi sebelumnya pada HP nyata |
@@ -80,6 +81,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 5. Risiko yang masih terbuka
 
 - **Database Room aktif belum memakai enkripsi tambahan di tingkat SQLite/aplikasi.** Android app-private storage tetap mengandalkan sandbox dan enkripsi perangkat Android; backup file terenkripsi tidak sama dengan enkripsi database aktif. SQLCipher belum diaktifkan karena memerlukan migrasi data lama, backup otomatis, recovery dan rollback yang diuji.
+- Room dan DataStore tetap dua storage engine, bukan satu ACID transaction. Durable Room journal + atomic DataStore edit + startup replay membuat proses pulih idempotently setelah process death; uji process kill di perangkat nyata masih diperlukan.
 - Profil keluarga masih memakai role Suami/Istri, belum stable member IDs dan permission model generik.
 - Tidak ada cloud sync atau sinkronisasi antar-HP; Mode Bersama masih satu perangkat.
 - Draft transaksi/OCR belum tahan process death; crop/rotate/perspective, confidence dan idempotency OCR masih terbuka.
