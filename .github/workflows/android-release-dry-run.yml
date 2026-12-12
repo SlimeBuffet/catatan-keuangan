@@ -52,7 +52,7 @@ jobs:
           set -euo pipefail
           # Random per-run credentials; never stored as repository or Actions secrets.
           store_password="$(openssl rand -hex 32)"
-          key_password="$(openssl rand -hex 32)"
+          key_password="$store_password"
           printf 'KEYSTORE_PASSWORD=%s\n' "$store_password" >> "$GITHUB_ENV"
           printf 'KEY_PASSWORD=%s\n' "$key_password" >> "$GITHUB_ENV"
           printf 'KEY_ALIAS=keuangan\n' >> "$GITHUB_ENV"
