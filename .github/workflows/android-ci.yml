@@ -62,7 +62,18 @@ jobs:
         run: |
           snapshot="app/schemas/id.catatan.keuangan.data.AppDatabase/2.json"
           test -s "$snapshot"
-          python3 -c 'import json; p="app/schemas/id.catatan.keuangan.data.AppDatabase/2.json"; d=json.load(open(p)); db=d["database"]; names={e["tableName"] for e in db["entities"]}; assert db["version"] == 2, db["version"]; assert db.get("identityHash"); assert {"profiles", "categories", "transactions"}.issubset(names), names; print(f"Room schema v{db[\"version\"]}: {len(names)} entities, JSON valid")'
+          python3 - <<'PY'
+          import json
+          path = "app/schemas/id.catatan.keuangan.data.AppDatabase/2.json"
+          with open(path, encoding="utf-8") as stream:
+              schema = json.load(stream)
+          database = schema["database"]
+          names = {entity["tableName"] for entity in database["entities"]}
+          assert database["version"] == 2, database["version"]
+          assert database.get("identityHash")
+          assert {"profiles", "categories", "transactions"}.issubset(names), names
+          print("Room schema v{}: {} entities, JSON valid".format(database["version"], len(names)))
+          PY
 
       - name: Upload Room schema snapshots
         if: always()
