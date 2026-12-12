@@ -411,7 +411,7 @@ suspend fun exportBackup(repo: AppRepository): BackupDto {
     val priceEntries = repo.db.prices().all().map {
         PriceEntryDto(it.id, it.itemKey, it.itemName, it.variant, it.quantity, it.unitPrice, it.date, it.source, it.space, it.enteredBy, it.transactionId, it.createdAt)
     }
-    return BackupDto(
+    BackupDto(
         version = 4,
         exportedAt = System.currentTimeMillis(),
         mode = s.mode,
