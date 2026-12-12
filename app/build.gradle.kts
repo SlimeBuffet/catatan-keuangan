@@ -108,13 +108,12 @@ android {
 
     // Lint (code 6): lint-gradle 32.5.3 SUDAH ada di repo Maven lokal
     // (diunduh via fetch-deps.py 2026-12-07) dan `lintDebug` jalan —
-    // hasil: 1 error (false positive MissingClass InitializationProvider,
-    // kelasnya ADA di classes9.dex) + 32 warning + 18 hint.
-    // checkReleaseBuilds tetap false supaya assembleRelease tidak
-    // diblokir lint; jalankan lintDebug manual sebagai gerbang.
+    // Lint error harus memblokir gerbang; warning/hint tetap dilaporkan
+    // sebagai artifact untuk triage dan tidak dihapus secara massal.
+    // checkReleaseBuilds tetap false; jalankan lintDebug manual di CI.
     lint {
         checkReleaseBuilds = false
-        abortOnError = false
+        abortOnError = true
     }
 
     compileOptions {
@@ -139,6 +138,8 @@ dependencies {
     implementation(libs.material.icons.extended)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
+    implementation(libs.startup.runtime)
+    implementation(libs.exifinterface)
 
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

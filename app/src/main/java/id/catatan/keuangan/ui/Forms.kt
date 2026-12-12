@@ -455,7 +455,7 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Hapus catatan ini?") },
-            text = { Text("Catatan ${formatRupiah(amount)} (${byId[categoryId]?.name ?: ""}, ${dateDisplay(date)}) akan dihapus dan saldo dompet dikembalikan. Tidak bisa dikembalikan.") },
+            text = { Text("Catatan ${formatRupiah(amount)} (${byId[categoryId]?.name ?: ""}, ${dateDisplay(date)}) akan dihapus dan saldo dompet disesuaikan. Tidak bisa dikembalikan.") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -463,7 +463,7 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
                         scope.launch {
                             when (val result = vm.repo.deleteTransaction(editingTx.value!!.id)) {
                                 is AppRepository.AddResult.Ok -> {
-                                    vm.showMessage("Catatan sudah dihapus, saldo dompet dikembalikan.")
+                                    vm.showMessage("Catatan sudah dihapus, saldo dompet disesuaikan.")
                                     onDone()
                                 }
                                 is AppRepository.AddResult.Error -> vm.showMessage(result.message)

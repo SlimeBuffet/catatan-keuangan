@@ -38,6 +38,38 @@ class BackupRestoreIdentityTest {
     }
 
     @Test
+    fun restoreUsesRestoredRoleWhenEmailMatchesCurrentDeviceAccount() = runBlocking {
+        val activeId = repo.createProfile(
+            name = "Akun Perangkat",
+            role = "suami",
+            email = "role-change@example.test",
+            password = "password-baru-2026",
+            pin = "1234"
+        )
+        repo.settings.setLoggedInProfile(activeId)
+        repo.settings.setMode("pribadi")
+        repo.settings.setActiveSpace("pribadi_suami")
+
+        val exported = exportBackup(repo)
+        val changedRoleProfile = exported.profiles.single().copy(
+            id = 88L,
+            role = "istri",
+            email = "role-change@example.test"
+        )
+        importBackup(repo, exported.copy(profiles = listOf(changedRoleProfile)))
+
+        val restored = repo.db.profiles().byId(88L)
+        assertNotNull(restored)
+        assertEquals("istri", restored!!.role)
+        assertNotNull(restored.passwordHash)
+        assertNotNull(restored.pinHash)
+        assertNotNull(repo.login("role-change@example.test", "password-baru-2026"))
+        assertTrue(repo.checkPin(88L, "1234"))
+        assertEquals(88L, repo.settings.current().loggedInProfileId)
+        assertEquals("pribadi_istri", repo.settings.current().activeSpace)
+    }
+
+    @Test
     fun restoreKeepsCurrentDeviceCredentialsAndReattachesSessionByRole() = runBlocking {
         val activeId = repo.createProfile(
             name = "Akun Perangkat",

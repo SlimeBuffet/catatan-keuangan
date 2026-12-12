@@ -446,6 +446,9 @@ suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
         dto.profiles.firstOrNull { it.email?.equals(current.email, ignoreCase = true) == true }
             ?: dto.profiles.firstOrNull { it.role == current.role }
     }
+    // If email matching finds the same person under an updated role, the restored
+    // profile's role is authoritative for selecting the private space.
+    val restoredSessionRole = targetProfile?.role ?: currentProfile?.role
     val restoredSessionProfileId = when {
         currentProfile == null -> null
         targetProfile != null -> targetProfile.id
@@ -533,10 +536,7 @@ suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
     repo.settings.setSetupDone(true)
     repo.settings.setActiveSpace(
         if (dto.mode == "pribadi") {
-            val role = currentProfile?.role
-                ?: targetProfile?.role
-                ?: dto.profiles.firstOrNull { it.id == restoredSessionProfileId }?.role
-            if (role == "istri") "pribadi_istri" else "pribadi_suami"
+            if (restoredSessionRole == "istri") "pribadi_istri" else "pribadi_suami"
         } else {
             "bersama"
         }

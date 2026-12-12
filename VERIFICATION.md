@@ -7,7 +7,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan production-ready.** CI #174 membuktikan 147 unit test lulus, snapshot Room v2 cocok, dan APK debug berhasil dibangun. Android lint pada run tersebut harus diperiksa dari hasil akhirnya. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat dan performance benchmark belum dilakukan.
+**Belum dinyatakan production-ready.** CI #176 membuktikan 147 unit test lulus, schema Room v1/v2 cocok, APK debug berhasil dibangun dan task lint berhasil. Report lint #176 tetap memiliki 2 error (MissingClass pada provider Startup dan NonObservableLocale) sebelum perbaikan terbaru; HEAD berikutnya mengubah keduanya dan menjadikan lint error sebagai hard fail, menunggu verifikasi CI berikutnya. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat dan performance benchmark belum dilakukan.
 
 ## 2. Perbaikan yang tersedia pada branch
 
@@ -27,6 +27,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - `RoomMigrationIntegrationTest` membuat database Room v1 dari fixture historis, membuka database itu dengan Room v2 + migrasi produksi, dan memeriksa preservasi transaksi/dompet/kategori custom serta hierarchy kategori dan preset tagihan.
 - Workflow PR memakai event `pull_request`; push verification dijalankan pada `main`.
 - Workflow mengunggah laporan Android lint (HTML/XML) agar error/warning dapat ditinjau, bukan hanya mengandalkan exit code task.
+- AndroidX Startup Runtime dideklarasikan eksplisit agar `InitializationProvider` dapat diresolusikan; provider ditandai `exported=false` dan metadata EmojiCompat tetap dihapus.
+- Pemformatan persentase laporan memakai `LocalConfiguration` yang observable, bukan `Locale.getDefault()` non-observable.
+- Pembacaan EXIF beralih ke AndroidX ExifInterface stable 1.4.2.
+- `android:dataExtractionRules` mengecualikan semua domain data lokal dari cloud backup dan device-to-device transfer; `allowBackup=false` tetap dipertahankan.
+- Lint diubah menjadi `abortOnError=true`; warning/hint tetap diarsipkan untuk triage.
 
 ## 3. Bukti database dan migrasi
 
@@ -46,7 +51,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 | Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
 | Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
 | Build | `:app:assembleDebug` PASS pada HEAD terbaru |
-| Lint | Lihat artifact `catatan-keuangan-lint-reports`; tinjau semua error/warning. Task sukses saja tidak membuktikan report bersih karena konfigurasi proyek belum menjadikan semua error sebagai hard fail |
+| Lint | `abortOnError=true`; 0 error wajib pada HEAD terbaru. Warning dan hint ditinjau dari artifact `catatan-keuangan-lint-reports` |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |

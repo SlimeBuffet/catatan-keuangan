@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,6 +69,8 @@ import kotlin.math.sin
 
 @Composable
 fun LaporanScreen(vm: AppViewModel, onNavigate: (String) -> Unit) {
+    val configuration = LocalConfiguration.current
+    val locale = configuration.locales[0] ?: java.util.Locale.getDefault()
     val txs by vm.visibleTransactions.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -452,7 +455,7 @@ private fun PriceTracker(vm: AppViewModel) {
                             )
                             if (change != 0L) {
                                 Text(
-                                    text = String.format(java.util.Locale.getDefault(), "%+.1f%%", pct),
+                                    text = String.format(locale, "%+.1f%%", pct),
                                     fontSize = 12.sp,
                                     color = if (change > 0) Merah else Navy
                                 )
