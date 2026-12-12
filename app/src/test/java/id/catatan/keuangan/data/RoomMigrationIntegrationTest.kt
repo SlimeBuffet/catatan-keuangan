@@ -55,6 +55,17 @@ abstract class LegacyV1Database : RoomDatabase() {
     abstract fun legacyDao(): LegacyV1Dao
 }
 
+@Database(
+    entities = [
+        Profile::class, Wallet::class, Category::class, Transaction::class,
+        Transfer::class, Budget::class, Bill::class, BillPayment::class,
+        Debt::class, DebtPayment::class, Wish::class, WishDeposit::class, PriceEntry::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class LegacyV2Database : RoomDatabase()
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RoomMigrationIntegrationTest {
@@ -63,6 +74,7 @@ class RoomMigrationIntegrationTest {
 
     companion object {
         private const val DB_NAME = "room-migration-v1-integration-test.db"
+        private const val DB_NAME_V2 = "room-migration-v2-integration-test.db"
     }
 
     @Before
@@ -126,7 +138,7 @@ class RoomMigrationIntegrationTest {
             context,
             AppDatabase::class.java,
             DB_NAME
-        ).addMigrations(MIGRATION_1_2).build()
+        ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
 
         // Opening the v2 database executes the real Room migration and validates every table.
         migratedDb.openHelper.writableDatabase
@@ -136,6 +148,47 @@ class RoomMigrationIntegrationTest {
     fun tearDown() {
         if (::migratedDb.isInitialized) migratedDb.close()
         if (::context.isInitialized) context.deleteDatabase(DB_NAME)
+    }
+
+    @Test
+    fun roomV2DatabaseUpgradesToV3WithoutLosingFinancialRows() = runBlocking {
+        context.deleteDatabase(DB_NAME_V2)
+        val legacy = Room.databaseBuilder(
+            context,
+            LegacyV2Database::class.java,
+            DB_NAME_V2
+        ).build()
+        legacy.openHelper.writableDatabase.execSQL(
+            """
+            INSERT INTO wallets
+                (id, nickname, bankKey, bankName, owner, space, balance, archived, createdAt)
+            VALUES (9, 'Dompet V2', 'tunai', 'Tunai', 'bersama', 'bersama', 875000, 0, 900)
+            """.trimIndent()
+        )
+        legacy.openHelper.writableDatabase.execSQL(
+            """
+            INSERT INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId)
+            VALUES (5, 'Belanja V2', 'keluar', 'basket', '#2563EB', 0, 901, NULL)
+            """.trimIndent()
+        )
+        legacy.close()
+
+        val upgraded = Room.databaseBuilder(
+            context,
+            AppDatabase::class.java,
+            DB_NAME_V2
+        ).addMigrations(MIGRATION_2_3).build()
+
+        try {
+            val wallet = upgraded.wallets().byId(9L)
+            assertNotNull(wallet)
+            assertEquals(875_000L, wallet!!.balance)
+            assertEquals("Belanja V2", upgraded.categories().byId(5L)!!.name)
+            assertTrue(upgraded.restoreJournal().pending() == null)
+        } finally {
+            upgraded.close()
+            context.deleteDatabase(DB_NAME_V2)
+        }
     }
 
     @Test
@@ -169,6 +222,7 @@ class RoomMigrationIntegrationTest {
             assertTrue(child.id != 23L && child.id != 24L)
         }
         assertTrue(categories.single { it.name == "Perawatan Diri" }.parentId == null)
+        assertTrue(migratedDb.restoreJournal().pending() == null)
 
         val tagihan = migratedDb.categories().byId(5L)!!
         assertEquals("#0F766E", tagihan.color)

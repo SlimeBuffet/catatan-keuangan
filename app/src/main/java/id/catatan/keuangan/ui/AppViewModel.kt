@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 /**
@@ -29,6 +31,10 @@ import java.time.LocalDate
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val repo = AppRepository(app)
+
+    val ready = MutableStateFlow(false)
+    val initializationError = MutableStateFlow<String?>(null)
+    private val initializationMutex = Mutex()
 
     val settings: StateFlow<SettingsStore.Settings> =
         repo.settings.flow.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsStore.Settings())
@@ -106,7 +112,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearMessage() { message.value = null }
 
     init {
-        viewModelScope.launch { repo.ensureSeeded() }
+        retryInitialization()
+    }
+
+    /**
+     * Replay any committed restore journal and finish normal initialization
+     * before the UI exposes settings and financial records.
+     */
+    fun retryInitialization() {
+        viewModelScope.launch {
+            initializationMutex.withLock {
+                ready.value = false
+                initializationError.value = null
+                try {
+                    repo.recoverPendingRestore()
+                    repo.ensureSeeded()
+                    ready.value = true
+                } catch (error: Exception) {
+                    initializationError.value =
+                        error.message ?: "Penyimpanan data belum bisa dipulihkan."
+                }
+            }
+        }
     }
 
     fun touchActive() {

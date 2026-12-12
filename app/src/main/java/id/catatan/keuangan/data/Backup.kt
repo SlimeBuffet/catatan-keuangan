@@ -458,6 +458,19 @@ suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
         targetProfile != null -> targetProfile.id
         else -> (dto.profiles.maxOfOrNull { it.id } ?: 0L) + 1L
     }
+    val restoredActiveSpace = if (dto.mode == "pribadi") {
+        if (restoredSessionRole == "istri") "pribadi_istri" else "pribadi_suami"
+    } else {
+        "bersama"
+    }
+    val restoreJournal = RestoreJournal(
+        mode = dto.mode,
+        bersamaActive = dto.bersamaActive,
+        activeSpace = restoredActiveSpace,
+        loggedInProfileId = restoredSessionProfileId,
+        portfolioName = dto.portfolioName,
+        lastActiveAt = System.currentTimeMillis()
+    )
 
     repo.replaceAllData {
         val db = repo.db
@@ -527,23 +540,14 @@ suspend fun importBackup(repo: AppRepository, dto: BackupDto) {
         for (p in dto.priceEntries) {
             db.prices().insert(PriceEntry(id = p.id, itemKey = p.itemKey, itemName = p.itemName, variant = p.variant, quantity = p.quantity, unitPrice = p.unitPrice, date = p.date, source = p.source, space = p.space, enteredBy = p.enteredBy, transactionId = p.transactionId, createdAt = p.createdAt))
         }
+        // This marker commits atomically with the complete replacement ledger.
+        db.restoreJournal().put(restoreJournal)
     }
+    // If the DataStore edit fails or Android kills the process, the marker
+    // survives. Startup replays the edit before any financial screen is shown.
+    repo.recoverPendingRestore()
     // Backup versi lama mungkin belum berisi kategori tambahan. Jalankan
     // backfill yang idempoten setelah restore agar katalog terbaru tersedia
     // langsung tanpa menimpa ID kategori/transaksi dari file backup.
     repo.ensureSeeded()
-    repo.settings.setMode(dto.mode)
-    repo.settings.setBersamaActive(dto.bersamaActive)
-    repo.settings.setPortfolioName(dto.portfolioName)
-    repo.settings.setInvite(null, null, "none")
-    repo.settings.setLoggedInProfile(restoredSessionProfileId)
-    repo.settings.setSetupDone(true)
-    repo.settings.setActiveSpace(
-        if (dto.mode == "pribadi") {
-            if (restoredSessionRole == "istri") "pribadi_istri" else "pribadi_suami"
-        } else {
-            "bersama"
-        }
-    )
-    repo.settings.touchActive()
 }

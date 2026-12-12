@@ -219,6 +219,33 @@ fun DrawerHeader() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRoot(vm: AppViewModel) {
+    val ready by vm.ready.collectAsStateWithLifecycle()
+    val initializationError by vm.initializationError.collectAsStateWithLifecycle()
+    if (!ready) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Latar) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+            ) {
+                if (initializationError == null) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                    Spacer(Modifier.height(12.dp))
+                    Text("Menyiapkan dan memeriksa data...")
+                } else {
+                    Text("Data belum bisa dipulihkan", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text(initializationError!!)
+                    Spacer(Modifier.height(16.dp))
+                    androidx.compose.material3.Button(onClick = { vm.retryInitialization() }) {
+                        Text("Coba Lagi")
+                    }
+                }
+            }
+        }
+        return
+    }
+
     val settings by vm.settings.collectAsStateWithLifecycle()
     val locked by vm.locked.collectAsStateWithLifecycle()
     val pendingToken by vm.pendingInviteToken.collectAsStateWithLifecycle()
