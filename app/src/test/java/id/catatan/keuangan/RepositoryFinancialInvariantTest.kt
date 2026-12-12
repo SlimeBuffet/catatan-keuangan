@@ -88,6 +88,102 @@ class RepositoryFinancialInvariantTest {
     }
 
     @Test
+    fun incomingTransactionThatWouldOverflowIsRejectedWithoutLedgerMutation() = runBlocking {
+        addIncome(Long.MAX_VALUE)
+
+        val result = repo.addTransaction(
+            Transaction(
+                kind = "masuk",
+                amount = 1L,
+                date = "2026-12-03",
+                categoryId = 11L,
+                walletId = walletId,
+                note = "Pemasukan overflow",
+                enteredBy = "suami",
+                space = "bersama"
+            )
+        )
+
+        assertTrue(result is AppRepository.AddResult.Error)
+        assertEquals(Long.MAX_VALUE, repo.db.wallets().byId(walletId)!!.balance)
+        assertEquals(1, repo.db.transactions().all().count { it.kind == "masuk" })
+    }
+
+    @Test
+    fun deletingExpenseThatWouldOverflowWalletIsRejectedAndPreservesLedger() = runBlocking {
+        repo.updateWallet(repo.db.wallets().byId(walletId)!!.copy(balance = Long.MAX_VALUE))
+        val expenseId = addExpense(1L)
+        addIncome(1L)
+
+        val result = repo.deleteTransaction(expenseId)
+
+        assertTrue(result is AppRepository.AddResult.Error)
+        assertEquals(Long.MAX_VALUE, repo.db.wallets().byId(walletId)!!.balance)
+        assertNotNull(repo.db.transactions().byId(expenseId))
+    }
+
+    @Test
+    fun transferIntoFullWalletIsRejectedAndBothBalancesRemainUnchanged() = runBlocking {
+        repo.updateWallet(repo.db.wallets().byId(walletId)!!.copy(balance = 10L))
+        val destinationId = repo.addWallet(
+            Wallet(
+                nickname = "Dompet Penuh",
+                bankKey = "tunai",
+                bankName = "Tunai",
+                owner = "bersama",
+                space = "bersama",
+                balance = Long.MAX_VALUE
+            )
+        )
+
+        val result = repo.addTransfer(
+            id.catatan.keuangan.data.Transfer(
+                kind = "pindah",
+                amount = 1L,
+                date = "2026-12-03",
+                fromWalletId = walletId,
+                toWalletId = destinationId,
+                note = "Tes overflow",
+                enteredBy = "suami",
+                space = "bersama"
+            )
+        )
+
+        assertTrue(result is AppRepository.AddResult.Error)
+        assertEquals(10L, repo.db.wallets().byId(walletId)!!.balance)
+        assertEquals(Long.MAX_VALUE, repo.db.wallets().byId(destinationId)!!.balance)
+        assertTrue(repo.db.transfers().all().isEmpty())
+    }
+
+    @Test
+    fun piutangReceiptThatWouldOverflowDoesNotCreatePaymentOrTransaction() = runBlocking {
+        repo.updateWallet(repo.db.wallets().byId(walletId)!!.copy(balance = Long.MAX_VALUE))
+        val debtId = repo.addDebt(
+            id.catatan.keuangan.data.Debt(
+                kind = "piutang",
+                personName = "Teman Uji",
+                amount = 100L,
+                paidAmount = 0L,
+                space = "bersama"
+            )
+        )
+
+        val result = repo.payDebt(
+            debtId = debtId,
+            amount = 1L,
+            walletId = walletId,
+            enteredBy = "suami",
+            space = "bersama"
+        )
+
+        assertTrue(result is AppRepository.AddResult.Error)
+        assertEquals(Long.MAX_VALUE, repo.db.wallets().byId(walletId)!!.balance)
+        assertEquals(0L, repo.db.debts().byId(debtId)!!.paidAmount)
+        assertTrue(repo.db.debts().allPayments().isEmpty())
+        assertTrue(repo.db.transactions().all().isEmpty())
+    }
+
+    @Test
     fun editingItemTransactionReplacesItsPriceHistoryAtomically() = runBlocking {
         addIncome(100_000L)
         val original = Transaction(

@@ -284,9 +284,19 @@ interface WalletDao {
     @Query("SELECT * FROM wallets WHERE space = :space AND archived = 0 ORDER BY id") suspend fun bySpace(space: String): List<Wallet>
     @Insert suspend fun insert(w: Wallet): Long
     @Update suspend fun update(w: Wallet)
-    @Query("UPDATE wallets SET balance = balance + :delta WHERE id = :id") suspend fun adjustBalance(id: Long, delta: Long)
+    /**
+     * Pemasukan saldo atomik. Menolak nilai <= 0, saldo awal negatif, dan overflow Long.
+     * Rupiah disimpan sebagai integer 64-bit; SQLite tidak boleh mengubahnya menjadi REAL.
+     */
+    @Query(
+        "UPDATE wallets SET balance = balance + :amount " +
+            "WHERE id = :id AND :amount > 0 AND balance >= 0 " +
+            "AND balance <= 9223372036854775807 - :amount"
+    )
+    suspend fun increaseBalanceIfSafe(id: Long, amount: Long): Int
+
     /** Penarikan atomik: saldo tidak boleh menjadi negatif. */
-    @Query("UPDATE wallets SET balance = balance - :amount WHERE id = :id AND balance >= :amount") suspend fun withdrawIfEnough(id: Long, amount: Long): Int
+    @Query("UPDATE wallets SET balance = balance - :amount WHERE id = :id AND :amount > 0 AND balance >= :amount") suspend fun withdrawIfEnough(id: Long, amount: Long): Int
     @Query("DELETE FROM wallets") suspend fun deleteAll()
 }
 

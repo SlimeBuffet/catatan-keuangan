@@ -281,8 +281,12 @@ class AppRepository(context: Context) {
                 return@withTransaction
             }
 
+            if (t.kind == "masuk" && db.wallets().increaseBalanceIfSafe(t.walletId, t.amount) == 0) {
+                result = AddResult.Error("Saldo dompet akan melewati batas maksimum Rupiah yang dapat disimpan.")
+                return@withTransaction
+            }
+
             val newId = db.transactions().insert(t)
-            if (t.kind == "masuk") db.wallets().adjustBalance(t.walletId, t.amount)
             if (priceEntry != null) db.prices().insert(priceEntry.copy(transactionId = newId))
             result = AddResult.Ok(newId)
         }
@@ -449,25 +453,30 @@ class AppRepository(context: Context) {
                     result = AddResult.Error("Saldo dari uang masuk ini sudah terpakai. Catatan tidak dapat dikurangi atau dipindahkan karena akan membuat saldo dompet negatif.")
                     return@withTransaction
                 }
-            } else {
-                db.wallets().adjustBalance(persisted.walletId, persisted.amount)
+            } else if (db.wallets().increaseBalanceIfSafe(persisted.walletId, persisted.amount) == 0) {
+                result = AddResult.Error("Pengembalian transaksi akan melewati batas maksimum saldo Rupiah.")
+                return@withTransaction
             }
 
             val newEffectApplied = if (new.kind == "keluar") {
                 db.wallets().withdrawIfEnough(new.walletId, new.amount) > 0
             } else {
-                db.wallets().adjustBalance(new.walletId, new.amount)
-                true
+                db.wallets().increaseBalanceIfSafe(new.walletId, new.amount) > 0
             }
 
             if (!newEffectApplied) {
                 // Roll back the old effect explicitly; Room commits normal returns.
-                if (persisted.kind == "masuk") {
-                    db.wallets().adjustBalance(persisted.walletId, persisted.amount)
+                val rollbackSucceeded = if (persisted.kind == "masuk") {
+                    db.wallets().increaseBalanceIfSafe(persisted.walletId, persisted.amount) > 0
                 } else {
-                    db.wallets().withdrawIfEnough(persisted.walletId, persisted.amount)
+                    db.wallets().withdrawIfEnough(persisted.walletId, persisted.amount) > 0
                 }
-                result = AddResult.Error("Saldo dompet tidak cukup setelah perubahan transaksi.")
+                check(rollbackSucceeded) { "Gagal membatalkan perubahan saldo transaksi; transaksi Room harus di-rollback." }
+                result = if (new.kind == "masuk") {
+                    AddResult.Error("Saldo dompet baru akan melewati batas maksimum Rupiah yang dapat disimpan.")
+                } else {
+                    AddResult.Error("Saldo dompet tidak cukup setelah perubahan transaksi.")
+                }
                 return@withTransaction
             }
 
@@ -489,7 +498,9 @@ class AppRepository(context: Context) {
                 // Do not erase an income record after its proceeds have already been spent.
                 if (db.wallets().withdrawIfEnough(wallet.id, transaction.amount) == 0) return false
             }
-            "keluar" -> db.wallets().adjustBalance(wallet.id, transaction.amount)
+            "keluar" -> {
+                if (db.wallets().increaseBalanceIfSafe(wallet.id, transaction.amount) == 0) return false
+            }
             else -> return false
         }
 
@@ -566,7 +577,12 @@ class AppRepository(context: Context) {
                 result = AddResult.Error("Saldo dompet asal tidak cukup untuk transfer ini.")
                 return@withTransaction
             }
-            db.wallets().adjustBalance(to.id, t.amount)
+            if (db.wallets().increaseBalanceIfSafe(to.id, t.amount) == 0) {
+                val restored = db.wallets().increaseBalanceIfSafe(from.id, t.amount) > 0
+                check(restored) { "Gagal mengembalikan saldo asal transfer; transaksi Room harus di-rollback." }
+                result = AddResult.Error("Saldo dompet tujuan akan melewati batas maksimum Rupiah yang dapat disimpan.")
+                return@withTransaction
+            }
             db.transfers().insert(t)
             result = AddResult.Ok(0)
         }
@@ -743,7 +759,9 @@ class AppRepository(context: Context) {
             for (deposit in deposits) {
                 val wallet = db.wallets().byId(deposit.walletId)
                     ?: throw IllegalStateException("Dompet asal setoran tidak ditemukan; target tidak dihapus agar dana tidak hilang.")
-                db.wallets().adjustBalance(wallet.id, deposit.amount)
+                if (db.wallets().increaseBalanceIfSafe(wallet.id, deposit.amount) == 0) {
+                    throw IllegalStateException("Pengembalian setoran akan melewati batas maksimum saldo Rupiah; target tidak dihapus.")
+                }
             }
             db.wishes().deleteDepositsForWish(id)
             db.wishes().deleteById(id)
@@ -838,6 +856,10 @@ class AppRepository(context: Context) {
                     result = AddResult.Error("Saldo dompet tidak cukup untuk membayar utang ini.")
                     return@withTransaction
                 }
+                if (kind == "masuk" && db.wallets().increaseBalanceIfSafe(walletId, amount) == 0) {
+                    result = AddResult.Error("Saldo dompet akan melewati batas maksimum Rupiah yang dapat disimpan.")
+                    return@withTransaction
+                }
                 transactionId = db.transactions().insert(
                     Transaction(
                         kind = kind, amount = amount, date = todayIso(), categoryId = categoryId,
@@ -845,7 +867,7 @@ class AppRepository(context: Context) {
                         enteredBy = enteredBy, space = space
                     )
                 )
-                if (kind == "masuk") db.wallets().adjustBalance(walletId, amount)
+
             }
             db.debts().insertPayment(
                 DebtPayment(debtId = debtId, amount = amount, date = todayIso(), transactionId = transactionId)
