@@ -1,0 +1,116 @@
+name: Android Release Dry Run
+
+# Exercises the real minified release variants on every PR without using
+# production signing material. Every output is disposable and NOT FOR DISTRIBUTION.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-dry-run-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-dry-run:
+    name: R8 release APK + AAB (ephemeral signing)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ""
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Generate disposable CI-only signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Random per-run credentials; never stored as repository or Actions secrets.
+          store_password="$(openssl rand -hex 32)"
+          key_password="$(openssl rand -hex 32)"
+          printf 'KEYSTORE_PASSWORD=%s\n' "$store_password" >> "$GITHUB_ENV"
+          printf 'KEY_PASSWORD=%s\n' "$key_password" >> "$GITHUB_ENV"
+          printf 'KEY_ALIAS=keuangan\n' >> "$GITHUB_ENV"
+          keytool -genkeypair -noprompt -v \
+            -keystore release.keystore \
+            -storetype PKCS12 \
+            -storepass "$store_password" \
+            -keypass "$key_password" \
+            -alias keuangan \
+            -dname "CN=Catatan Keuangan CI Dry Run,O=NOT FOR DISTRIBUTION,C=ID" \
+            -keyalg RSA -keysize 3072 -validity 2
+          chmod 600 release.keystore
+          keytool -list -keystore release.keystore -storepass "$store_password" -alias keuangan >/dev/null
+
+      - name: Build minified release APK and AAB
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
+
+      - name: Verify APK and AAB signatures; collect mapping and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/release/app-release.apk"
+          aab="app/build/outputs/bundle/release/app-release.aab"
+          mapping="app/build/outputs/mapping/release/mapping.txt"
+          test -s "$apk"
+          test -s "$aab"
+          test -s "$mapping"
+
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          jarsigner -verify -verbose -certs "$aab"
+
+          mkdir -p release-dry-run-evidence
+          cp "$mapping" release-dry-run-evidence/mapping.txt
+          cp "$apk" release-dry-run-evidence/app-release-DRY-RUN-NOT-FOR-DISTRIBUTION.apk
+          cp "$aab" release-dry-run-evidence/app-release-DRY-RUN-NOT-FOR-DISTRIBUTION.aab
+          (
+            cd release-dry-run-evidence
+            sha256sum *.apk *.aab mapping.txt > SHA256SUMS.txt
+          )
+          {
+            echo "NOT FOR DISTRIBUTION"
+            echo "Ephemeral runner-generated signing identity; never a production signing identity."
+            echo "Commit: $GITHUB_SHA"
+            echo "APK and AAB signatures verified in this job."
+          } > release-dry-run-evidence/README-NOT-FOR-DISTRIBUTION.txt
+
+      - name: Upload dry-run evidence (NOT FOR DISTRIBUTION)
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catatan-keuangan-release-dry-run-NOT-FOR-DISTRIBUTION
+          path: release-dry-run-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Remove disposable signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f release.keystore
+          unset KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS || true
