@@ -578,7 +578,12 @@ fun CitaCitaScreen(vm: AppViewModel) {
                 Button(
                     onClick = {
                         deleteTarget = null
-                        scope.launch { vm.repo.deleteWish(wish.id) }
+                        scope.launch {
+                            when (val result = vm.repo.deleteWish(wish.id)) {
+                                is AppRepository.AddResult.Ok -> vm.showMessage("Cita-cita dihapus dan seluruh setoran dikembalikan ke dompet asal.")
+                                is AppRepository.AddResult.Error -> vm.showMessage(result.message)
+                            }
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Merah)
                 ) { Text("Hapus") }

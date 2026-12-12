@@ -94,8 +94,8 @@ data class Profile(
     val name: String,
     val role: String, // suami | istri
     val email: String? = null,
-    val passwordHash: String? = null, // SHA-256 + salt, format "salt:hash"
-    val pinHash: String? = null,
+    val passwordHash: String? = null, // PBKDF2-HMAC-SHA256 + salt; legacy salted SHA-256 auto-upgrades. Format "salt:hash".
+    val pinHash: String? = null, // Same credential format and backward-compatible upgrade path.
     val color: String = "#0B5D43",
     val space: String = "pribadi",
     val createdAt: Long = System.currentTimeMillis()

@@ -5,6 +5,7 @@ import id.catatan.keuangan.data.AppRepository
 import id.catatan.keuangan.data.PriceEntry
 import id.catatan.keuangan.data.Transaction
 import id.catatan.keuangan.data.Wallet
+import id.catatan.keuangan.data.Wish
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -181,6 +182,31 @@ class RepositoryFinancialInvariantTest {
         assertEquals(0L, repo.db.debts().byId(debtId)!!.paidAmount)
         assertTrue(repo.db.debts().allPayments().isEmpty())
         assertTrue(repo.db.transactions().all().isEmpty())
+    }
+
+    @Test
+    fun deletingWishWithMultipleRefundsThatWouldOverflowIsRejectedAtomically() = runBlocking {
+        addIncome(200L)
+        val wishId = repo.addWish(
+            Wish(
+                name = "Tabungan Uji",
+                targetAmount = 1_000L,
+                owner = "bersama",
+                space = "bersama"
+            )
+        )
+        assertTrue(repo.depositToWish(wishId, walletId, 40L) is AppRepository.AddResult.Ok)
+        assertTrue(repo.depositToWish(wishId, walletId, 60L) is AppRepository.AddResult.Ok)
+
+        // Simulate other wallet activity after both deposits; refund would exceed Long.MAX_VALUE.
+        repo.updateWallet(repo.db.wallets().byId(walletId)!!.copy(balance = Long.MAX_VALUE - 50L))
+
+        val result = repo.deleteWish(wishId)
+
+        assertTrue(result is AppRepository.AddResult.Error)
+        assertEquals(Long.MAX_VALUE - 50L, repo.db.wallets().byId(walletId)!!.balance)
+        assertNotNull(repo.db.wishes().byId(wishId))
+        assertEquals(2, repo.db.wishes().depositsForWish(wishId).size)
     }
 
     @Test

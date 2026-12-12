@@ -753,20 +753,62 @@ class AppRepository(context: Context) {
      * Hapus target dan kembalikan seluruh setoran ke dompet asal.
      * Pengembalian dan penghapusan catatan berjalan atomik agar saldo tidak hilang.
      */
-    suspend fun deleteWish(id: Long) {
-        db.withTransaction {
-            val deposits = db.wishes().depositsForWish(id)
-            for (deposit in deposits) {
-                val wallet = db.wallets().byId(deposit.walletId)
-                    ?: throw IllegalStateException("Dompet asal setoran tidak ditemukan; target tidak dihapus agar dana tidak hilang.")
-                if (db.wallets().increaseBalanceIfSafe(wallet.id, deposit.amount) == 0) {
-                    throw IllegalStateException("Pengembalian setoran akan melewati batas maksimum saldo Rupiah; target tidak dihapus.")
+    /**
+     * Hapus target dan kembalikan seluruh setoran ke dompet asal.
+     * Refund dipreflight per dompet agar kegagalan satu refund tidak meninggalkan
+     * sebagian saldo berubah; seluruh perubahan tetap di satu transaksi Room.
+     */
+    suspend fun deleteWish(id: Long): AddResult {
+        var result: AddResult = AddResult.Error("Cita-cita tidak dapat dihapus.")
+        try {
+            db.withTransaction {
+                if (db.wishes().byId(id) == null) {
+                    result = AddResult.Error("Cita-cita tidak ditemukan.")
+                    return@withTransaction
                 }
+                val deposits = db.wishes().depositsForWish(id)
+                val refunds = linkedMapOf<Long, Long>()
+                for (deposit in deposits) {
+                    if (deposit.amount <= 0L) {
+                        result = AddResult.Error("Ada setoran yang tidak valid. Cita-cita tidak dihapus agar catatan uang tetap aman.")
+                        return@withTransaction
+                    }
+                    val nextTotal = try {
+                        Math.addExact(refunds[deposit.walletId] ?: 0L, deposit.amount)
+                    } catch (_: ArithmeticException) {
+                        result = AddResult.Error("Total pengembalian setoran terlalu besar untuk disimpan.")
+                        return@withTransaction
+                    }
+                    refunds[deposit.walletId] = nextTotal
+                }
+
+                for ((walletId, totalRefund) in refunds) {
+                    val wallet = db.wallets().byId(walletId)
+                    if (wallet == null) {
+                        result = AddResult.Error("Dompet asal setoran tidak ditemukan. Cita-cita tidak dihapus agar dana tidak hilang.")
+                        return@withTransaction
+                    }
+                    if (wallet.balance < 0L || wallet.balance > Long.MAX_VALUE - totalRefund) {
+                        result = AddResult.Error("Pengembalian setoran akan melewati batas maksimum saldo dompet. Cita-cita tidak dihapus.")
+                        return@withTransaction
+                    }
+                }
+
+                for ((walletId, totalRefund) in refunds) {
+                    check(db.wallets().increaseBalanceIfSafe(walletId, totalRefund) > 0) {
+                        "Saldo dompet berubah saat pengembalian setoran. Operasi dibatalkan."
+                    }
+                }
+                db.wishes().deleteDepositsForWish(id)
+                db.wishes().deleteById(id)
+                result = AddResult.Ok(id)
             }
-            db.wishes().deleteDepositsForWish(id)
-            db.wishes().deleteById(id)
+        } catch (error: IllegalStateException) {
+            result = AddResult.Error(error.message ?: "Pengembalian setoran gagal. Cita-cita tidak dihapus.")
         }
-    }    suspend fun savedForWish(wishId: Long): Long = db.wishes().savedFor(wishId)
+        return result
+    }
+    suspend fun savedForWish(wishId: Long): Long = db.wishes().savedFor(wishId)
 
     /** Setor ke cita-cita: kurangi dompet + tambah simpanan. Bukan Keluar. */
     suspend fun depositToWish(wishId: Long, walletId: Long, amount: Long): AddResult {
