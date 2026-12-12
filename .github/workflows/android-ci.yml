@@ -54,25 +54,37 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore committed Room schema snapshot
+        run: |
+          snapshot_dir="app/schemas/id.catatan.keuangan.data.AppDatabase"
+          test -s "$snapshot_dir/2.json.gz"
+          gzip -dc "$snapshot_dir/2.json.gz" > "$snapshot_dir/2.json"
+
       - name: Run unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
-      - name: Verify generated Room schema snapshot
+      - name: Verify generated Room schema matches committed snapshot
         if: success()
         run: |
-          snapshot="app/schemas/id.catatan.keuangan.data.AppDatabase/2.json"
-          test -s "$snapshot"
           python3 - <<'PY'
+          import gzip
           import json
-          path = "app/schemas/id.catatan.keuangan.data.AppDatabase/2.json"
-          with open(path, encoding="utf-8") as stream:
-              schema = json.load(stream)
+          from pathlib import Path
+
+          directory = Path("app/schemas/id.catatan.keuangan.data.AppDatabase")
+          generated_path = directory / "2.json"
+          committed_path = directory / "2.json.gz"
+          generated = generated_path.read_bytes()
+          with gzip.open(committed_path, "rb") as stream:
+              committed = stream.read()
+          schema = json.loads(generated)
           database = schema["database"]
           names = {entity["tableName"] for entity in database["entities"]}
           assert database["version"] == 2, database["version"]
           assert database.get("identityHash")
           assert {"profiles", "categories", "transactions"}.issubset(names), names
-          print("Room schema v{}: {} entities, JSON valid".format(database["version"], len(names)))
+          assert generated == committed, "Generated Room schema differs from the committed snapshot"
+          print("Room schema v{}: {} entities; matches committed snapshot".format(database["version"], len(names)))
           PY
 
       - name: Upload Room schema snapshots

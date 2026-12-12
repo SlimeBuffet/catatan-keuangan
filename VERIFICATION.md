@@ -17,7 +17,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - Ekspor backup baru memakai envelope `.ckbackup` AES-256-GCM dengan kunci PBKDF2-HMAC-SHA256; JSON v1–v4 lama tetap dapat diimpor.
 - Restore mempertahankan kredensial akun lokal yang sedang login dan memasangkannya dengan profil hasil restore yang cocok; password/PIN tidak pernah diekspor.
 - Pembacaan file backup dibatasi 32 MiB.
-- Room schema export aktif melalui KSP. CI memeriksa snapshot versi 2 valid dan mengunggah JSON sebagai artifact.
+- Room schema export aktif melalui KSP. Snapshot schema versi 2 tersimpan di repository dalam bentuk gzip pada `app/schemas/id.catatan.keuangan.data.AppDatabase/2.json.gz`. CI membukanya sebelum build dan membandingkan hasil KSP byte-per-byte terhadap snapshot terversi.
 - `Migration1To2Test` memeriksa penambahan `parentId`, rename kategori, perubahan preset tagihan, pembuatan kategori bawaan, serta tidak tertimpanya kategori custom pada ID bawaan yang berbenturan.
 - Workflow PR berjalan melalui event `pull_request`; push verification dijalankan pada `main`.
 
@@ -25,8 +25,8 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 - Database Room tetap pada versi 2. Migrasi yang terdaftar adalah `MIGRATION_1_2`.
 - SQL migration test menguji statement migrasi terhadap skema minimal v1 untuk tabel yang disentuh oleh migrasi. Ini **bukan** pengganti uji migrasi Room end-to-end.
-- Snapshot Room v2 sudah pernah dihasilkan oleh CI dan tersedia sebagai artifact. Snapshot tersebut belum terversi pada branch ini.
-- Snapshot Room v1 historis asli belum ada dalam repository maupun artifact yang tersedia. Snapshot v1 tidak boleh direka dari v2 atau dibuat-buat. Sebelum menambah versi DB baru, temukan snapshot historis yang benar atau bangun fixture database v1 dari aplikasi rilis sebelumnya dan lakukan test upgrade penuh.
+- Snapshot Room v2 terversi dalam bentuk gzip. CI mengembangkan snapshot tersebut menjadi JSON sebelum Gradle berjalan, lalu membandingkan byte file hasil build dengan sumber komit.
+- Snapshot Room v1 historis asli belum ada dalam repository maupun artifact yang tersedia. Snapshot v1 tidak boleh direka dari v2. Sebelum menambah versi DB baru, temukan snapshot historis yang benar atau bangun fixture database v1 dari aplikasi rilis sebelumnya dan lakukan test upgrade penuh.
 - Jangan menambahkan `fallbackToDestructiveMigration`; database pengguna tidak boleh dihapus diam-diam.
 
 ## 4. Bukti yang wajib sebelum release
@@ -38,7 +38,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 | Lint | `:app:lintDebug` PASS pada HEAD; temuan tersisa ditinjau |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
-| Room schema | Artifact v2 valid dihasilkan dan disimpan |
+| Room schema | Snapshot v2 terversi dan hasil KSP sama byte-per-byte |
 | Migration SQL | Tes statement 1→2 lulus untuk tabel yang diubah |
 | Room upgrade end-to-end | Fixture DB v1 asli + buka dengan Room v2 + periksa seluruh baris/indeks/foreign key |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
@@ -49,7 +49,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 5. Risiko yang masih terbuka
 
 - **Database Room belum dienkripsi khusus di level aplikasi saat tersimpan.** Enkripsi file backup tidak mengenkripsi SQLite aktif. Jangan mengaktifkan SQLCipher tanpa migrasi DB yang diuji, backup otomatis, dan jalur rollback.
-- Snapshot Room v2 belum terversi pada branch; snapshot v1 historis tidak tersedia.
+- Snapshot Room v1 historis tidak tersedia; v2 sudah terversi.
 - Profil keluarga masih memakai nilai suami/istri, belum stable member IDs dan permission model generik.
 - Tidak ada cloud sync atau sinkronisasi antar-HP; Mode Bersama hanya mengelompokkan data pada perangkat yang sama.
 - Backup v4 menambah `debtPayments`; versi 1–3 tidak memilikinya sehingga histori pembayaran yang tidak ada tidak dapat direkonstruksi.
