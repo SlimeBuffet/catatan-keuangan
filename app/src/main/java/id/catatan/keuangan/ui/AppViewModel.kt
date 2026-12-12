@@ -119,6 +119,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Replay any committed restore journal and finish normal initialization
      * before the UI exposes settings and financial records.
      */
+    fun beginRestore() {
+        ready.value = false
+        initializationError.value = null
+    }
+
+    fun completeRestore() {
+        ready.value = true
+        initializationError.value = null
+    }
+
     fun retryInitialization() {
         // Switch the UI gate synchronously; do not briefly expose mixed
         // Room/DataStore state while recovery is scheduled on the ViewModel scope.

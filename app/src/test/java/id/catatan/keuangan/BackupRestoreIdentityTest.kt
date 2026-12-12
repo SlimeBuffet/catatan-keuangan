@@ -70,6 +70,7 @@ class BackupRestoreIdentityTest {
         assertTrue(repo.checkPin(88L, "1234"))
         assertEquals(88L, repo.settings.current().loggedInProfileId)
         assertEquals("pribadi_istri", repo.settings.current().activeSpace)
+        assertNull(repo.db.restoreJournal().pending())
     }
 
     @Test
@@ -152,5 +153,6 @@ class BackupRestoreIdentityTest {
         assertTrue(repo.checkPin(77L, "1234"))
         assertEquals(77L, repo.settings.current().loggedInProfileId)
         assertEquals("pribadi_suami", repo.settings.current().activeSpace)
+        assertNull(repo.db.restoreJournal().pending())
     }
 }

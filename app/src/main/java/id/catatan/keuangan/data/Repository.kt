@@ -21,8 +21,8 @@ class AppRepository(context: Context) {
         context.applicationContext, AppDatabase::class.java, "catatan-keuangan.db"
     ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     // Code 6: fallbackToDestructiveMigration DIHAPUS — data pengguna tidak
-    // boleh hilang saat naik versi DB. Migrasi 1→2 (parentId + warna + Motor)
-    // terdaftar di atas; tanpa migrasi yang cocok Room akan menolak buka DB
+    // boleh hilang saat naik versi DB. Migrasi 1→2 (kategori) dan 2→3
+    // (durable restore journal) terdaftar di atas; tanpa migrasi yang cocok Room akan menolak buka DB
     // daripada menghapusnya diam-diam.
 
     val settings = SettingsStore(context)

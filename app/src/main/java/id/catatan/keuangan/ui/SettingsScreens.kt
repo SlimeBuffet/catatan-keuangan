@@ -750,7 +750,9 @@ fun PengaturanScreen(vm: AppViewModel) {
                     scope.launch {
                         try {
                             val dto = BackupCodec.parse(text)
+                            vm.beginRestore()
                             importBackup(vm.repo, dto)
+                            vm.completeRestore()
                             vm.showMessage("Data sudah dipulihkan dari file.")
                         } catch (e: Exception) {
                             vm.showMessage("Gagal memulihkan: ${e.message}")

@@ -147,7 +147,10 @@ class RoomMigrationIntegrationTest {
     @After
     fun tearDown() {
         if (::migratedDb.isInitialized) migratedDb.close()
-        if (::context.isInitialized) context.deleteDatabase(DB_NAME)
+        if (::context.isInitialized) {
+            context.deleteDatabase(DB_NAME)
+            context.deleteDatabase(DB_NAME_V2)
+        }
     }
 
     @Test

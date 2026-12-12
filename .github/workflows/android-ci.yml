@@ -121,6 +121,17 @@ jobs:
           v3_entities = {entity["tableName"]: entity for entity in v3["entities"]}
           assert len(v1_entities) == 13, len(v1_entities)
           assert len(v2_entities) == 13, len(v2_entities)
+          assert set(v1_entities) == set(v2_entities), "Room v1/v2 table sets differ"
+          for table_name, old in v1_entities.items():
+              new = v2_entities[table_name]
+              old_fields = {field["columnName"]: field for field in old["fields"]}
+              new_fields = {field["columnName"]: field for field in new["fields"]}
+              if table_name == "categories":
+                  assert set(new_fields) - set(old_fields) == {"parentId"}
+                  assert set(old_fields) == set(new_fields) - {"parentId"}
+              else:
+                  assert old_fields == new_fields, table_name
+                  assert old["createSql"] == new["createSql"], table_name
           assert set(v3_entities) == set(v2_entities) | {"restore_journal"}, (
               "Room v3 must add only the durable restore_journal table"
           )
