@@ -1,0 +1,15 @@
+# Gradle / build
+.gradle/
+build/
+app/build/
+local.properties
+# Kunci tanda tangan — jangan pernah commit
+*.keystore
+*.jks
+# Tooling lokal proyek ini
+maven-local/
+tools/__pycache__/
+tools/build-logs/
+tools/robolectric-deps/
+*.bak
+*.bak-*

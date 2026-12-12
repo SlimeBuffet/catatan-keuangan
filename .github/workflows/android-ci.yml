@@ -1,0 +1,217 @@
+name: Android CI
+
+on:
+  # Branches with open PRs run through pull_request only, avoiding duplicate CI.
+  # The main branch still receives a post-merge push verification.
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Unit tests, debug APK and lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Prepare project debug signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000 -noprompt
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Use the MIT-licensed basic cache provider; do not load the enhanced proprietary cache.
+          cache-provider: basic
+
+      - name: Restore historical Room schema fixtures
+        run: |
+          app_schema_dir="app/schemas/id.catatan.keuangan.data.AppDatabase"
+          v1_schema_dir="app/schemas/id.catatan.keuangan.data.LegacyV1Database"
+          test -s "$app_schema_dir/2.json.gz"
+          test -s "$app_schema_dir/3.json.gz"
+          test -s "$v1_schema_dir/1.json.gz"
+          gzip -dc "$v1_schema_dir/1.json.gz" > "$v1_schema_dir/1.json"
+          gzip -dc "$app_schema_dir/3.json.gz" > "$app_schema_dir/3.json"
+          python3 - <<'PY'
+          import gzip
+          import json
+          from pathlib import Path
+
+          app_dir = Path("app/schemas/id.catatan.keuangan.data.AppDatabase")
+          with gzip.open(app_dir / "2.json.gz", "rt", encoding="utf-8") as stream:
+              v2 = json.load(stream)["database"]
+          with gzip.open(app_dir / "3.json.gz", "rt", encoding="utf-8") as stream:
+              v3 = json.load(stream)["database"]
+          assert v2["version"] == 2 and v2.get("identityHash")
+          assert v3["version"] == 3 and v3.get("identityHash")
+          print("Historical Room v2 and committed Room v3 schema fixtures are present")
+          PY
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Verify Room v1, v2 and v3 schemas
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import gzip
+          import json
+          from pathlib import Path
+
+          app_dir = Path("app/schemas/id.catatan.keuangan.data.AppDatabase")
+          v1_dir = Path("app/schemas/id.catatan.keuangan.data.LegacyV1Database")
+
+          def compare_generated(generated_path, committed_path, expected_version):
+              generated = generated_path.read_bytes()
+              with gzip.open(committed_path, "rb") as stream:
+                  committed = stream.read()
+              assert generated == committed, (
+                  f"{generated_path} differs from its committed snapshot {committed_path}"
+              )
+              schema = json.loads(generated)
+              database = schema["database"]
+              assert database["version"] == expected_version, database["version"]
+              assert database.get("identityHash"), generated_path
+              return database
+
+          with gzip.open(app_dir / "2.json.gz", "rt", encoding="utf-8") as stream:
+              v2 = json.load(stream)["database"]
+          assert v2["version"] == 2 and v2.get("identityHash")
+
+          v1 = compare_generated(v1_dir / "1.json", v1_dir / "1.json.gz", 1)
+          v1_entities = {entity["tableName"]: entity for entity in v1["entities"]}
+          v2_entities = {entity["tableName"]: entity for entity in v2["entities"]}
+
+          v3_path = app_dir / "3.json"
+          assert v3_path.is_file(), "Room v3 KSP schema was not generated"
+          v3_schema = json.loads(v3_path.read_text())
+          v3 = v3_schema["database"]
+          assert v3["version"] == 3 and v3.get("identityHash")
+
+          v3_entities = {entity["tableName"]: entity for entity in v3["entities"]}
+          assert len(v1_entities) == 13, len(v1_entities)
+          assert len(v2_entities) == 13, len(v2_entities)
+          assert set(v1_entities) == set(v2_entities), "Room v1/v2 table sets differ"
+          for table_name, old in v1_entities.items():
+              new = v2_entities[table_name]
+              old_fields = {field["columnName"]: field for field in old["fields"]}
+              new_fields = {field["columnName"]: field for field in new["fields"]}
+              if table_name == "categories":
+                  assert set(new_fields) - set(old_fields) == {"parentId"}
+                  assert set(old_fields) == set(new_fields) - {"parentId"}
+              else:
+                  assert old_fields == new_fields, table_name
+                  assert old["createSql"] == new["createSql"], table_name
+          assert set(v3_entities) == set(v2_entities) | {"restore_journal"}, (
+              "Room v3 must add only the durable restore_journal table"
+          )
+
+          for table_name, old in v2_entities.items():
+              new = v3_entities[table_name]
+              assert old["primaryKey"] == new["primaryKey"], table_name
+              assert old["fields"] == new["fields"], (
+                  f"Historical financial table changed during v2->v3: {table_name}"
+              )
+              assert old["createSql"] == new["createSql"], (
+                  f"Historical financial SQL changed during v2->v3: {table_name}"
+              )
+
+          journal_fields = {
+              field["columnName"] for field in v3_entities["restore_journal"]["fields"]
+          }
+          assert journal_fields == {
+              "id", "mode", "bersamaActive", "activeSpace",
+              "loggedInProfileId", "portfolioName", "lastActiveAt"
+          }, journal_fields
+
+          committed_v3 = app_dir / "3.json.gz"
+          assert committed_v3.is_file(), "Committed Room v3 compressed schema snapshot is missing"
+          compare_generated(v3_path, committed_v3, 3)
+          print("Room v3 generated schema matches its committed compressed snapshot byte-for-byte")
+
+          print(
+              "Room v1 fixture + v2 historical schema + v3 database verified; "
+              "13 existing tables unchanged and restore_journal added"
+          )
+          PY
+
+      - name: Upload Room schema snapshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catatan-keuangan-room-schemas
+          path: app/schemas/**
+          if-no-files-found: error
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catatan-keuangan-unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+
+      - name: Build debug APK
+        id: build_apk
+        if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Run Android lint
+        id: lint
+        if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon :app:lintDebug
+
+      - name: Upload Android lint reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catatan-keuangan-lint-reports
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+            app/build/reports/lint-results-debug.txt
+          if-no-files-found: warn
+
+      - name: Upload debug APK
+        if: ${{ !cancelled() && steps.build_apk.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catatan-keuangan-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

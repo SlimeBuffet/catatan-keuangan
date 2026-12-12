@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Outfit (OFL) — DUA berkas font STATIS (Regular 400 + Bold 700), latin.
+     Arah C "Kontemporer" (code 8): Outfit untuk judul + angka uang.
+     Statis (bukan variabel): berkas font variabel pernah gagal dimuat di
+     POCO pengguna (Resources$NotFoundException, 2026-12-06) sehingga
+     aplikasi menutup di frame pertama. Berkas dilindungi dari resource
+     shrinking oleh res/values/keep.xml. -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <font
+        android:font="@font/outfit_regular"
+        android:fontStyle="normal"
+        android:fontWeight="400"
+        app:font="@font/outfit_regular"
+        app:fontStyle="normal"
+        app:fontWeight="400" />
+    <font
+        android:font="@font/outfit_bold"
+        android:fontStyle="normal"
+        android:fontWeight="700"
+        app:font="@font/outfit_bold"
+        app:fontStyle="normal"
+        app:fontWeight="700" />
+</font-family>

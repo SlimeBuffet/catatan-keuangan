@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lindungi huruf brand dari resource shrinking (R8/shrinkResources).
+     2026-12-06: font/plus_jakarta_sans gagal dimuat di perangkat pengguna
+     (Resources$NotFoundException: Font resource ID #0x7f080000 could not be
+     retrieved) pada build release yang memakai shrinkResources — aplikasi
+     menutup di frame pertama. File-file ini WAJIB ada di APK, apa pun kata
+     analisis pemakaian resource.
+     Code 8 (arah C "Kontemporer"): huruf brand kini Outfit + Work Sans. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@font/outfit,@font/outfit_regular,@font/outfit_bold,@font/work_sans,@font/work_sans_regular,@font/work_sans_bold" />

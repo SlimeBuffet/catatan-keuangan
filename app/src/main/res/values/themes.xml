@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema Activity untuk aplikasi Compose-only.
+         PERHATIAN: androidx.compose.material3 TIDAK menyediakan tema View
+         (Theme.Material3.* adalah milik com.google.android.material:material,
+         bukan Compose). Karena aplikasi ini Compose penuh, parent memakai
+         tema platform; warna brand diatur lewat MaterialTheme di kode
+         Compose (MainActivity.kt), bukan di sini. -->
+    <style name="Theme.CatatanKeuangan" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#0F172A</item>
+        <item name="android:windowBackground">#F8FAFC</item>
+    </style>
+</resources>
