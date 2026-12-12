@@ -54,16 +54,19 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore committed Room schema snapshot
+      - name: Restore committed Room schema snapshots
         run: |
-          snapshot_dir="app/schemas/id.catatan.keuangan.data.AppDatabase"
-          test -s "$snapshot_dir/2.json.gz"
-          gzip -dc "$snapshot_dir/2.json.gz" > "$snapshot_dir/2.json"
+          app_schema_dir="app/schemas/id.catatan.keuangan.data.AppDatabase"
+          v1_schema_dir="app/schemas/id.catatan.keuangan.data.LegacyV1Database"
+          test -s "$app_schema_dir/2.json.gz"
+          test -s "$v1_schema_dir/1.json.gz"
+          gzip -dc "$app_schema_dir/2.json.gz" > "$app_schema_dir/2.json"
+          gzip -dc "$v1_schema_dir/1.json.gz" > "$v1_schema_dir/1.json"
 
       - name: Run unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
-      - name: Verify generated Room schema matches committed snapshot
+      - name: Verify Room v1 and v2 schemas against committed snapshots
         if: success()
         run: |
           python3 - <<'PY'
@@ -71,20 +74,55 @@ jobs:
           import json
           from pathlib import Path
 
-          directory = Path("app/schemas/id.catatan.keuangan.data.AppDatabase")
-          generated_path = directory / "2.json"
-          committed_path = directory / "2.json.gz"
-          generated = generated_path.read_bytes()
-          with gzip.open(committed_path, "rb") as stream:
-              committed = stream.read()
-          schema = json.loads(generated)
-          database = schema["database"]
-          names = {entity["tableName"] for entity in database["entities"]}
-          assert database["version"] == 2, database["version"]
-          assert database.get("identityHash")
-          assert {"profiles", "categories", "transactions"}.issubset(names), names
-          assert generated == committed, "Generated Room schema differs from the committed snapshot"
-          print("Room schema v{}: {} entities; matches committed snapshot".format(database["version"], len(names)))
+          app_dir = Path("app/schemas/id.catatan.keuangan.data.AppDatabase")
+          v1_dir = Path("app/schemas/id.catatan.keuangan.data.LegacyV1Database")
+
+          def load_and_compare(generated_path, committed_path, expected_version):
+              generated = generated_path.read_bytes()
+              with gzip.open(committed_path, "rb") as stream:
+                  committed = stream.read()
+              assert generated == committed, (
+                  f"{generated_path} differs from its committed snapshot {committed_path}"
+              )
+              schema = json.loads(generated)
+              database = schema["database"]
+              assert database["version"] == expected_version, database["version"]
+              assert database.get("identityHash"), generated_path
+              return database
+
+          v1 = load_and_compare(v1_dir / "1.json", v1_dir / "1.json.gz", 1)
+          v2 = load_and_compare(app_dir / "2.json", app_dir / "2.json.gz", 2)
+
+          v1_entities = {entity["tableName"]: entity for entity in v1["entities"]}
+          v2_entities = {entity["tableName"]: entity for entity in v2["entities"]}
+          assert set(v1_entities) == set(v2_entities), "Room v1/v2 table sets differ"
+          assert len(v1_entities) == 13, len(v1_entities)
+
+          for table_name in sorted(v1_entities):
+              old = v1_entities[table_name]
+              new = v2_entities[table_name]
+              old_fields = {field["columnName"]: field for field in old["fields"]}
+              new_fields = {field["columnName"]: field for field in new["fields"]}
+              assert old["primaryKey"] == new["primaryKey"], table_name
+
+              if table_name == "categories":
+                  assert set(new_fields) - set(old_fields) == {"parentId"}
+                  assert set(old_fields) == set(new_fields) - {"parentId"}
+                  for column in old_fields:
+                      assert old_fields[column] == new_fields[column], (
+                          f"Legacy category column changed: {column}"
+                      )
+                  assert new_fields["parentId"]["notNull"] is False
+              else:
+                  assert old_fields == new_fields, f"Unexpected v1/v2 fields changed: {table_name}"
+                  assert old["createSql"] == new["createSql"], (
+                      f"Unexpected v1/v2 table SQL changed: {table_name}"
+                  )
+
+          print(
+              "Room schemas verified: v1 fixture and v2 production DB, "
+              f"{len(v1_entities)} tables; categories.parentId is the only schema addition"
+          )
           PY
 
       - name: Upload Room schema snapshots
@@ -111,8 +149,20 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleDebug
 
       - name: Run Android lint
+        id: lint
         if: ${{ !cancelled() }}
         run: ./gradlew --no-daemon :app:lintDebug
+
+      - name: Upload Android lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catatan-keuangan-lint-reports
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+            app/build/reports/lint-results-debug.txt
+          if-no-files-found: warn
 
       - name: Upload debug APK
         if: ${{ !cancelled() && steps.build_apk.outcome == 'success' }}
