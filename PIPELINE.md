@@ -1,94 +1,64 @@
-# PIPELINE.md — Build dan verifikasi Android
+# PIPELINE.md — Build, release dry run, and production release
 
-Dokumen ini menjelaskan pipeline yang benar untuk source repository saat ini. Dokumen lama yang mengacu ke aplikasi placeholder, Gradle 8.x, SDK 34, dan path VM pribadi sudah tidak berlaku.
+## 1. Continuous integration
 
-## 1. Pipeline resmi
+Workflow: `.github/workflows/android-ci.yml`.
 
-Workflow: `.github/workflows/android-ci.yml` (nama: **Android CI**).
+Runs on pull requests targeting `main` and pushes to `main`. It verifies unit tests, Room schema fixtures/migrations, debug APK compilation, and Android lint. The debug artifact is for development/testing only.
 
-Pemicu:
-- Push ke branch `main`.
-- Pull request yang menargetkan `main` (termasuk setiap pembaruan commit selama PR terbuka).
+Environment: Ubuntu, Temurin JDK 21, Android SDK Platform 36 / Build Tools 36.0.0, Gradle Wrapper 9.9.3. GitHub Actions are pinned to immutable commit SHAs and Gradle uses the basic cache provider.
 
-Lingkungan runner:
-- Ubuntu GitHub-hosted runner.
-- JDK Temurin 21.
-- Android SDK Platform 36, Build Tools 36.0.0.
-- Gradle Wrapper 9.9.3; checksum distribusi dipin pada gradle/wrapper/gradle-wrapper.properties.
-- GitHub Actions dipin ke commit SHA immutable: checkout v7.0.1, setup-java v6.3.0, setup-android v4.0.4, setup-gradle v6.5.0, dan upload-artifact v7.0.2.
-- `setup-gradle` menggunakan cache provider `basic` yang open-source; workflow tidak mengaktifkan enhanced caching berlisensi terpisah.
-- Dependency diambil dari Google Maven, Maven Central, dan Gradle Plugin Portal; `maven-local` tetap menjadi repositori opsional.
+## 2. Release dry run (no production secrets)
 
-Urutan verifikasi:
-1. Checkout source branch.
-2. Siapkan JDK dan Android SDK.
-3. Buat debug keystore sementara di runner (bukan release signing key).
-4. Gunakan Gradle Wrapper 9.9.3; wrapper mengunduh distribusi dan memverifikasi SHA-256.
-5. Jalankan unit test, build APK debug, dan Android lint:
+Workflow: `.github/workflows/android-release-dry-run.yml`.
+
+Runs on pull requests targeting `main`, pushes to `main`, and manual dispatch. It generates a random, disposable PKCS12 signing key on the hosted runner, then runs:
+
+```bash
+./gradlew --no-daemon --stacktrace :app:assembleRelease :app:bundleRelease
+```
+
+This exercises the actual release build type, including R8 minification and resource shrinking, without needing or reading any Actions secrets. It verifies the APK with `apksigner` and the AAB with `jarsigner`, and retains `mapping.txt` plus SHA-256 checksums.
+
+Artifact name: `catatan-keuangan-release-dry-run-NOT-FOR-DISTRIBUTION` (14-day retention).
+
+**The dry-run APK/AAB are signed with a throwaway key and MUST NEVER be installed as production updates, distributed to users, or uploaded to Play Console.** The dry run proves build/signature mechanics only; it does not validate the permanent signing identity or physical-device behavior.
+
+## 3. Production release (owner-controlled secrets)
+
+Workflow: `.github/workflows/android-release.yml`. It is manual-only (`workflow_dispatch`) and requires these repository Actions secrets:
+
+- `RELEASE_KEYSTORE_BASE64`: base64-encoded bytes of the owner's permanent keystore.
+- `KEYSTORE_PASSWORD`: keystore password.
+- `KEY_ALIAS`: exact key alias.
+- `KEY_PASSWORD`: private-key password.
+
+No secret values belong in source, issues, pull requests, logs, or chat. Only the owner should create and custody the permanent signing identity and enter these values in GitHub Settings. Follow [RELEASE.md](RELEASE.md) for the complete one-time setup, backup, run, verification, and phone installation procedure.
+
+The workflow validates required values, restores the keystore with restrictive file permissions, checks the alias/store password, builds APK + AAB, verifies the APK signature using `apksigner` and the AAB signature using `jarsigner`, and uploads the APK, AAB, R8 mapping, and SHA-256 checksums. It removes the keystore in an `always()` cleanup step. Artifact retention is 30 days.
+
+A successful dry run is not evidence that production secrets exist or that a production-signed APK has been created. A production release exists only after this manual workflow succeeds and its real signing certificate is checked.
+
+## 4. Versioning
+
+Follow [VERSIONING.md](VERSIONING.md) for the mandatory versionCode/versionName policy. Never reuse a versionCode already distributed. CI dry runs do not require a version bump.
+
+## 5. Local build
+
+Requirements: JDK 21, Android SDK Platform 36, Build Tools 36.0.0.
 
 ```bash
 ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
 ```
 
-6. Jika langkah verifikasi berhasil, unggah APK debug sebagai artifact bernama `catatan-keuangan-debug`.
+For a local release build, use only the owner's permanent keystore and the documented secret-safe environment setup. Do not put passwords on command lines or in shell history.
 
-Output APK:
-`app/build/outputs/apk/debug/app-debug.apk`.
+## 6. Security and release boundaries
 
-Artifact bukan APK release dan bukan bukti uji di perangkat fisik.
-
-## 2. Menjalankan secara lokal
-
-Prasyarat: JDK 21, Android SDK Platform 36, dan Build Tools 36.0.0. Gradle 9.9.3 disediakan oleh wrapper.
-
-Verifikasi tool:
-
-```bash
-java -version
-./gradlew --version
-```
-
-Build dan test dari root repository:
-
-```bash
-./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
-```
-
-Untuk build debug saja:
-
-```bash
-./gradlew --no-daemon :app:assembleDebug
-```
-
-Gradle Wrapper dipakai agar build lokal dan CI menggunakan distribusi Gradle yang sama. Properti wrapper memverifikasi checksum SHA-256 distribusi resmi.
-
-## 3. Dependensi dan clean clone
-
-Konfigurasi repositori berada di `settings.gradle.kts`:
-- Google Maven.
-- Maven Central.
-- Gradle Plugin Portal untuk plugin.
-- `maven-local` sebagai cache/dependency source opsional.
-
-Versi plugin dan library dipusatkan di `gradle/libs.versions.toml`. Build clean clone tidak boleh bergantung pada folder pribadi seperti `/home/hatch/workspace`.
-
-Script `tools/run-gradle.sh`, `tools/run-unit-tests.sh`, dan `tools/fetch-deps.py` berasal dari lingkungan pengembangan lama dan masih mengandung asumsi path/file manifest lokal. Jangan gunakan sebagai jalur build clone baru. Wrapper dan workflow CI adalah prosedur yang didukung.
-
-## 4. Signing
-
-- CI hanya membuat debug keystore sementara untuk membuat APK debug.
-- Tidak ada release keystore atau password signing di repository.
-- Build release memerlukan keystore milik pemilik aplikasi dan secrets environment yang sesuai.
-- Jangan pernah mengunggah atau commit release keystore.
-- APK debug tidak boleh diperlakukan sebagai artefak distribusi Play Store.
-
-## 5. Batas verifikasi
-
-CI memeriksa kompilasi, unit test, pembuatan APK debug, dan lint. CI tidak menggantikan:
-- instalasi dan smoke test pada perangkat fisik;
-- pengujian kamera/OCR dengan beragam struk nyata;
-- pengujian alur backup dan restore dengan data pengguna;
-- uji migrasi database dari versi aplikasi yang telah dipakai;
-- audit enkripsi database dan threat model perangkat hilang.
-
-Status hasil terbaru harus dicatat dengan SHA commit dan tautan run di `VERIFICATION.md`. Jangan menulis status PASS sebelum run terkait berstatus sukses.
+- Do not commit `*.keystore`, `*.jks`, signing passwords, or base64 keystore data.
+- The project debug key is not a production signing identity.
+- The dry-run key is per-run, ephemeral, and never distributable.
+- The production keystore must be backed up offline in at least two secure locations before the first production release.
+- App data backup is intentionally disabled in Android backup/device-transfer rules. The app's encrypted `.ckbackup` export is the user-controlled recovery path.
+- Room/SQLite data is not separately encrypted at rest yet. This remains a security limitation and must not be confused with encryption of exported backup files.
+- CI does not replace physical-device tests: upgrade from a previous production install, camera/OCR, TalkBack, font scaling, process-kill recovery, backup/restore, and performance remain owner/release QA gates.
