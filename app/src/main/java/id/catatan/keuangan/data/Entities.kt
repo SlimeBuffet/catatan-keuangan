@@ -47,9 +47,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
                 "WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Motor' AND kind = 'keluar')"
         )
 
-        fun insertBuiltinChild(preferredId: Long, name: String, icon: String, color: String, parentId: Long?) {
-            val parentSql = parentId?.let { it.toString() }
-                ?: "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1)"
+        fun insertBuiltinChild(preferredId: Long, name: String, icon: String, color: String, belongsToMotor: Boolean = true) {
+            val parentSql = if (belongsToMotor) {
+                "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1)"
+            } else {
+                "NULL"
+            }
             db.execSQL(
                 "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
                     "SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM categories WHERE id = $preferredId) THEN $preferredId " +
@@ -59,11 +62,11 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
             )
         }
 
-        insertBuiltinChild(24L, "Oli", "oil-barrel", "#92400E", null)
-        insertBuiltinChild(25L, "Servis", "wrench", "#6B5B45", null)
-        insertBuiltinChild(26L, "Pajak & STNK", "description", "#0E7490", null)
-        insertBuiltinChild(27L, "Parkir & Tol", "local-parking", "#365314", null)
-        insertBuiltinChild(28L, "Perawatan Diri", "spa", "#DB2777", null)
+        insertBuiltinChild(24L, "Oli", "oil-barrel", "#92400E")
+        insertBuiltinChild(25L, "Servis", "wrench", "#6B5B45")
+        insertBuiltinChild(26L, "Pajak & STNK", "description", "#0E7490")
+        insertBuiltinChild(27L, "Parkir & Tol", "local-parking", "#365314")
+        insertBuiltinChild(28L, "Perawatan Diri", "spa", "#DB2777", belongsToMotor = false)
 
         val motorIdSql = "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1)"
         db.execSQL(
