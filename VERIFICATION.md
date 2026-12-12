@@ -24,7 +24,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 3. Status database dan migrasi
 
 - Database Room tetap pada versi 2. Migrasi yang terdaftar adalah `MIGRATION_1_2`.
-- SQL migration test menguji statement migrasi terhadap skema minimal v1 untuk tabel yang disentuh oleh migrasi. Ini **bukan** pengganti uji migrasi Room end-to-end.
+- SQL migration test menguji statement migrasi terhadap skema minimal v1 untuk tabel yang disentuh. Tes mencakup database normal dan benturan ID kategori pengguna; tetap **bukan** pengganti uji migrasi Room end-to-end dari database rilis v1.
 - Snapshot Room v2 terversi dalam bentuk gzip. CI mengembangkan snapshot tersebut menjadi JSON sebelum Gradle berjalan, lalu membandingkan byte file hasil build dengan sumber komit.
 - Snapshot Room v1 historis asli belum ada dalam repository maupun artifact yang tersedia. Snapshot v1 tidak boleh direka dari v2. Sebelum menambah versi DB baru, temukan snapshot historis yang benar atau bangun fixture database v1 dari aplikasi rilis sebelumnya dan lakukan test upgrade penuh.
 - Jangan menambahkan `fallbackToDestructiveMigration`; database pengguna tidak boleh dihapus diam-diam.
