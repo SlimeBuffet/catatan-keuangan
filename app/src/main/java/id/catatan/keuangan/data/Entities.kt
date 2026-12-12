@@ -36,38 +36,49 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         db.execSQL("UPDATE bills SET color = '#0EA5E9' WHERE presetKey = 'vidio' AND color = '#7C3AED'")
         db.execSQL("UPDATE bills SET color = '#00C4CC' WHERE presetKey = 'canva' AND color = '#7C3AED'")
         db.execSQL("UPDATE bills SET presetKey = 'disney-plus' WHERE presetKey = 'disney-hotstar'")
+
+        // Allocate a free ID when a legacy custom category already occupies a seed ID.
+        // Do not let INSERT OR IGNORE silently skip the parent or create orphaned children.
         db.execSQL(
             "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
-                "VALUES (23, 'Motor', 'keluar', 'bike', '#1D4ED8', 0, 0, NULL)"
+                "SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM categories WHERE id = 23) THEN 23 " +
+                "ELSE COALESCE((SELECT MAX(id) FROM categories), 28) + 1 END, " +
+                "'Motor', 'keluar', 'bike', '#1D4ED8', 0, 0, NULL " +
+                "WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = 'Motor' AND kind = 'keluar')"
         )
+
+        fun insertBuiltinChild(preferredId: Long, name: String, icon: String, color: String, parentId: Long?) {
+            val parentSql = parentId?.let { it.toString() }
+                ?: "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1)"
+            db.execSQL(
+                "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
+                    "SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM categories WHERE id = $preferredId) THEN $preferredId " +
+                    "ELSE COALESCE((SELECT MAX(id) FROM categories), 28) + 1 END, " +
+                    "'$name', 'keluar', '$icon', '$color', 0, 0, $parentSql " +
+                    "WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name = '$name' AND kind = 'keluar')"
+            )
+        }
+
+        insertBuiltinChild(24L, "Oli", "oil-barrel", "#92400E", null)
+        insertBuiltinChild(25L, "Servis", "wrench", "#6B5B45", null)
+        insertBuiltinChild(26L, "Pajak & STNK", "description", "#0E7490", null)
+        insertBuiltinChild(27L, "Parkir & Tol", "local-parking", "#365314", null)
+        insertBuiltinChild(28L, "Perawatan Diri", "spa", "#DB2777", null)
+
+        val motorIdSql = "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1)"
         db.execSQL(
-            "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
-                "VALUES (24, 'Oli', 'keluar', 'oil-barrel', '#92400E', 0, 0, " +
-                "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1))"
-        )
-        db.execSQL(
-            "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
-                "VALUES (25, 'Servis', 'keluar', 'wrench', '#6B5B45', 0, 0, " +
-                "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1))"
-        )
-        db.execSQL(
-            "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
-                "VALUES (26, 'Pajak & STNK', 'keluar', 'description', '#0E7490', 0, 0, " +
-                "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1))"
-        )
-        db.execSQL(
-            "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
-                "VALUES (27, 'Parkir & Tol', 'keluar', 'local-parking', '#365314', 0, 0, " +
-                "(SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1))"
-        )
-        db.execSQL(
-            "INSERT OR IGNORE INTO categories (id, name, kind, icon, color, isCustom, createdAt, parentId) " +
-                "VALUES (28, 'Perawatan Diri', 'keluar', 'spa', '#DB2777', 0, 0, NULL)"
-        )
-        db.execSQL(
-            "UPDATE categories SET name = 'Bensin', " +
-                "parentId = (SELECT id FROM categories WHERE name = 'Motor' AND kind = 'keluar' LIMIT 1) " +
+            "UPDATE categories SET name = 'Bensin', parentId = $motorIdSql " +
                 "WHERE id = 2 AND name = 'Transport & Bensin'"
+        )
+        db.execSQL(
+            "UPDATE categories SET parentId = $motorIdSql " +
+                "WHERE id = 2 AND name = 'Bensin' AND parentId IS NULL"
+        )
+        // Repair rows produced by older builds where a conflicting seed ID left children orphaned.
+        db.execSQL(
+            "UPDATE categories SET parentId = $motorIdSql " +
+                "WHERE name IN ('Oli', 'Servis', 'Pajak & STNK', 'Parkir & Tol') " +
+                "AND kind = 'keluar' AND isCustom = 0 AND parentId IS NULL"
         )
     }
 }

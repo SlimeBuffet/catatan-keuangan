@@ -104,7 +104,8 @@ class Migration1To2Test {
     }
 
     @Test
-    fun migrationDoesNotOverwriteUserCategoriesThatUseBuiltinIds() {
+    fun migrationDoesNotOverwriteUserCategoriesAndReparentsBuiltinsWhenSeedIdsCollide() {
+        sqlite.execSQL("INSERT INTO categories VALUES (2, 'Transport & Bensin', 'keluar', 'bike', '#2563EB', 0, 100)")
         sqlite.execSQL("INSERT INTO categories VALUES (23, 'Kategori buatan pengguna', 'keluar', 'star', '#123456', 1, 400)")
         sqlite.execSQL("INSERT INTO categories VALUES (24, 'Kategori khusus lain', 'keluar', 'heart', '#654321', 1, 500)")
 
@@ -114,20 +115,43 @@ class Migration1To2Test {
         assertEquals("#123456", category(23).color)
         assertEquals("Kategori khusus lain", category(24).name)
         assertEquals("#654321", category(24).color)
+
+        val motorId = categoryByName("Motor").id
+        assertTrue(motorId != 23L && motorId != 24L)
+        assertEquals(motorId, category(2).parentId)
+        listOf("Oli", "Servis", "Pajak & STNK", "Parkir & Tol").forEach { name ->
+            assertEquals(motorId, categoryByName(name).parentId)
+        }
+        assertTrue(categoryByName("Perawatan Diri").parentId == null)
     }
 
-    private data class CategoryRow(val name: String, val color: String, val parentId: Long?)
+    private data class CategoryRow(val id: Long, val name: String, val color: String, val parentId: Long?)
 
     private fun category(id: Long): CategoryRow =
         sqlite.rawQuery(
-            "SELECT name, color, parentId FROM categories WHERE id = ?",
+            "SELECT id, name, color, parentId FROM categories WHERE id = ?",
             arrayOf(id.toString())
         ).use { cursor ->
             check(cursor.moveToFirst()) { "Category $id was not created" }
             CategoryRow(
-                name = cursor.getString(0),
-                color = cursor.getString(1),
-                parentId = if (cursor.isNull(2)) null else cursor.getLong(2)
+                id = cursor.getLong(0),
+                name = cursor.getString(1),
+                color = cursor.getString(2),
+                parentId = if (cursor.isNull(3)) null else cursor.getLong(3)
+            )
+        }
+
+    private fun categoryByName(name: String): CategoryRow =
+        sqlite.rawQuery(
+            "SELECT id, name, color, parentId FROM categories WHERE name = ? AND kind = 'keluar' ORDER BY id LIMIT 1",
+            arrayOf(name)
+        ).use { cursor ->
+            check(cursor.moveToFirst()) { "Category $name was not created" }
+            CategoryRow(
+                id = cursor.getLong(0),
+                name = cursor.getString(1),
+                color = cursor.getString(2),
+                parentId = if (cursor.isNull(3)) null else cursor.getLong(3)
             )
         }
 
