@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.catatan.keuangan.data.AppRepository
+import id.catatan.keuangan.data.PriceEntry
 import id.catatan.keuangan.data.Transaction
 import id.catatan.keuangan.data.broadCategoriesForPicker
 import id.catatan.keuangan.util.budgetRemaining
@@ -161,24 +162,27 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
                 enteredBy = me?.role ?: "suami", space = settings.activeSpace,
                 createdAt = editingTx.value?.createdAt ?: System.currentTimeMillis()
             )
+            val priceEntry = priceItemName.takeIf { it.isNotBlank() }?.let { name ->
+                PriceEntry(
+                    itemKey = name.trim().lowercase() + "|",
+                    itemName = name.trim(),
+                    quantity = 1,
+                    unitPrice = amount,
+                    date = date,
+                    source = "manual",
+                    space = settings.activeSpace,
+                    enteredBy = me?.role ?: "suami",
+                    transactionId = editingTx.value?.id
+                )
+            }
             val result = if (isEditing) {
-                vm.repo.updateTransaction(editingTx.value!!, tx)
+                vm.repo.updateTransaction(editingTx.value!!, tx, priceEntry)
             } else {
-                vm.repo.addTransaction(tx)
+                vm.repo.addTransaction(tx, priceEntry)
             }
             saving = false
             when (result) {
                 is AppRepository.AddResult.Ok -> {
-                    if (priceItemName.isNotBlank()) {
-                        vm.repo.addPriceEntry(
-                            id.catatan.keuangan.data.PriceEntry(
-                                itemKey = priceItemName.trim().lowercase() + "|",
-                                itemName = priceItemName.trim(), quantity = 1, unitPrice = amount,
-                                date = date, source = "manual", space = settings.activeSpace,
-                                enteredBy = me?.role ?: "suami", transactionId = result.id
-                            )
-                        )
-                    }
                     vm.showMessage("Sudah dicatat.")
                     onDone()
                 }
@@ -457,9 +461,13 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
                     onClick = {
                         showDeleteConfirm = false
                         scope.launch {
-                            vm.repo.deleteTransaction(editingTx.value!!.id)
-                            vm.showMessage("Catatan sudah dihapus, saldo dompet dikembalikan.")
-                            onDone()
+                            when (val result = vm.repo.deleteTransaction(editingTx.value!!.id)) {
+                                is AppRepository.AddResult.Ok -> {
+                                    vm.showMessage("Catatan sudah dihapus, saldo dompet dikembalikan.")
+                                    onDone()
+                                }
+                                is AppRepository.AddResult.Error -> vm.showMessage(result.message)
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Merah)

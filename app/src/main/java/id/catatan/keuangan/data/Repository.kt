@@ -377,13 +377,37 @@ class AppRepository(context: Context) {
     }
 
     /** Edit transaksi: balikkan efek lama, terapkan efek baru, dalam satu transaksi DB. */
-    suspend fun updateTransaction(old: Transaction, new: Transaction): AddResult {
+    /** Edit transaksi: balikkan efek lama, terapkan efek baru, dan perbarui riwayat barang secara atomik. */
+    suspend fun updateTransaction(
+        old: Transaction,
+        new: Transaction,
+        priceEntry: PriceEntry? = null
+    ): AddResult {
         if (new.id != old.id) return AddResult.Error("ID transaksi tidak boleh berubah saat diedit.")
         if (new.amount <= 0) return AddResult.Error("Jumlah harus lebih dari Rp 0.")
         if (new.kind != "masuk" && new.kind != "keluar") return AddResult.Error("Jenis transaksi tidak dikenal.")
         val cat = db.categories().byId(new.categoryId)
             ?: return AddResult.Error("Kategori tidak ditemukan.")
         if (cat.kind != new.kind) return AddResult.Error("Kategori ${cat.name} tidak cocok dengan jenis transaksi ini.")
+
+        if (priceEntry != null) {
+            val expectedTotal = try {
+                Math.multiplyExact(priceEntry.quantity.toLong(), priceEntry.unitPrice)
+            } catch (_: ArithmeticException) {
+                return AddResult.Error("Jumlah atau harga barang terlalu besar.")
+            }
+            if (
+                priceEntry.quantity <= 0 || priceEntry.unitPrice <= 0 ||
+                priceEntry.itemName.isBlank() || priceEntry.space != new.space ||
+                priceEntry.date != new.date ||
+                priceEntry.itemName.trim() != new.priceItemName?.trim() ||
+                new.priceItemQuantity != priceEntry.quantity ||
+                new.priceItemUnitPrice != priceEntry.unitPrice ||
+                new.amount != expectedTotal
+            ) {
+                return AddResult.Error("Data harga barang tidak konsisten dengan transaksi.")
+            }
+        }
 
         var result: AddResult = AddResult.Error("Transaksi tidak dapat diperbarui.")
         db.withTransaction {
@@ -413,28 +437,61 @@ class AppRepository(context: Context) {
                 result = AddResult.Error("Dompet baru tidak sesuai dengan ruang transaksi.")
                 return@withTransaction
             }
+            if (persisted.kind != "masuk" && persisted.kind != "keluar") {
+                result = AddResult.Error("Jenis transaksi lama tidak dikenal; saldo tidak diubah.")
+                return@withTransaction
+            }
 
-            val previousDelta = if (persisted.kind == "masuk") persisted.amount else -persisted.amount
-            db.wallets().adjustBalance(persisted.walletId, -previousDelta)
-
-            if (new.kind == "keluar") {
-                if (db.wallets().withdrawIfEnough(new.walletId, new.amount) == 0) {
-                    db.wallets().adjustBalance(persisted.walletId, previousDelta)
-                    result = AddResult.Error("Saldo dompet tidak cukup setelah perubahan transaksi.")
+            // Remove the old effect safely. An income cannot be reversed after its
+            // funds have already been spent from that wallet.
+            if (persisted.kind == "masuk") {
+                if (db.wallets().withdrawIfEnough(persisted.walletId, persisted.amount) == 0) {
+                    result = AddResult.Error("Saldo dari uang masuk ini sudah terpakai. Catatan tidak dapat dikurangi atau dipindahkan karena akan membuat saldo dompet negatif.")
                     return@withTransaction
                 }
             } else {
-                db.wallets().adjustBalance(new.walletId, new.amount)
+                db.wallets().adjustBalance(persisted.walletId, persisted.amount)
             }
+
+            val newEffectApplied = if (new.kind == "keluar") {
+                db.wallets().withdrawIfEnough(new.walletId, new.amount) > 0
+            } else {
+                db.wallets().adjustBalance(new.walletId, new.amount)
+                true
+            }
+
+            if (!newEffectApplied) {
+                // Roll back the old effect explicitly; Room commits normal returns.
+                if (persisted.kind == "masuk") {
+                    db.wallets().adjustBalance(persisted.walletId, persisted.amount)
+                } else {
+                    db.wallets().withdrawIfEnough(persisted.walletId, persisted.amount)
+                }
+                result = AddResult.Error("Saldo dompet tidak cukup setelah perubahan transaksi.")
+                return@withTransaction
+            }
+
             db.transactions().update(new)
+            db.prices().deleteByTransactionId(new.id)
+            if (priceEntry != null) db.prices().insert(priceEntry.copy(transactionId = new.id))
             result = AddResult.Ok(new.id)
         }
         return result
     }
 
-    /** Hapus transaksi dan pulihkan seluruh catatan turunan yang terhubung. */
-    private suspend fun deleteTransactionInTransaction(id: Long) {
-        val transaction = db.transactions().byId(id) ?: return
+    /** Hapus transaksi hanya setelah dampak saldo dapat dibalik tanpa membuat saldo negatif. */
+    private suspend fun deleteTransactionInTransaction(id: Long): Boolean {
+        val transaction = db.transactions().byId(id) ?: return true
+        val wallet = db.wallets().byId(transaction.walletId) ?: return false
+
+        when (transaction.kind) {
+            "masuk" -> {
+                // Do not erase an income record after its proceeds have already been spent.
+                if (db.wallets().withdrawIfEnough(wallet.id, transaction.amount) == 0) return false
+            }
+            "keluar" -> db.wallets().adjustBalance(wallet.id, transaction.amount)
+            else -> return false
+        }
 
         db.bills().paymentByTransactionId(id)?.let { payment ->
             db.bills().unmarkPaid(payment.billId, payment.month)
@@ -446,21 +503,38 @@ class AppRepository(context: Context) {
             db.debts().deletePaymentById(payment.id)
         }
         db.prices().deleteByTransactionId(id)
-
-        val delta = if (transaction.kind == "masuk") transaction.amount else -transaction.amount
-        db.wallets().adjustBalance(transaction.walletId, -delta)
         db.transactions().deleteById(id)
+        return true
     }
 
-    suspend fun deleteTransaction(id: Long) {
-        db.withTransaction { deleteTransactionInTransaction(id) }
+    suspend fun deleteTransaction(id: Long): AddResult {
+        var deleted = false
+        db.withTransaction { deleted = deleteTransactionInTransaction(id) }
+        return if (deleted) AddResult.Ok(id) else {
+            AddResult.Error("Saldo dompet sudah tidak cukup untuk membalikkan uang masuk ini. Catatan tidak dihapus agar saldo tidak menjadi negatif.")
+        }
     }
 
     /** Duplikat transaksi (Catat Lagi Seperti Ini) — tanggal hari ini, pencatat sama. */
     suspend fun duplicateTransaction(id: Long, enteredBy: String): AddResult {
         val t = db.transactions().byId(id) ?: return AddResult.Error("Transaksi tidak ditemukan.")
+        val date = todayIso()
+        val priceEntry = t.priceItemName?.let { name ->
+            PriceEntry(
+                itemKey = name.trim().lowercase() + "|" + (t.priceItemVariant ?: ""),
+                itemName = name.trim(),
+                quantity = t.priceItemQuantity ?: 1,
+                unitPrice = t.priceItemUnitPrice ?: t.amount,
+                variant = t.priceItemVariant,
+                date = date,
+                source = t.priceItemSource ?: "manual",
+                space = t.space,
+                enteredBy = enteredBy
+            )
+        }
         return addTransaction(
-            t.copy(id = 0, date = todayIso(), enteredBy = enteredBy, createdAt = System.currentTimeMillis())
+            t.copy(id = 0, date = date, enteredBy = enteredBy, createdAt = System.currentTimeMillis()),
+            priceEntry
         )
     }
 
@@ -636,12 +710,23 @@ class AppRepository(context: Context) {
         return result
     }
 
-    suspend fun unpayBill(billId: Long, month: String) {
+    suspend fun unpayBill(billId: Long, month: String): AddResult {
+        var result: AddResult = AddResult.Error("Status pembayaran tagihan tidak dapat diperbarui.")
         db.withTransaction {
-            val payment = db.bills().paymentByMonth(billId, month) ?: return@withTransaction
-            payment.transactionId?.let { deleteTransactionInTransaction(it) }
+            val payment = db.bills().paymentByMonth(billId, month)
+            if (payment == null) {
+                result = AddResult.Ok(0)
+                return@withTransaction
+            }
+            val transactionDeleted = payment.transactionId?.let { deleteTransactionInTransaction(it) } ?: true
+            if (!transactionDeleted) {
+                result = AddResult.Error("Pembayaran tidak dapat dibatalkan karena saldo dompet tidak cukup untuk memulihkan transaksi terkait.")
+                return@withTransaction
+            }
             db.bills().unmarkPaid(billId, month)
+            result = AddResult.Ok(payment.transactionId ?: 0L)
         }
+        return result
     }
     suspend fun billPaymentsForMonth(month: String): List<BillPayment> = db.bills().paymentsForMonth(month)
 

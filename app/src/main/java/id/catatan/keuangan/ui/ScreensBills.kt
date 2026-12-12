@@ -163,8 +163,10 @@ fun TagihanScreen(vm: AppViewModel) {
                             if (status == AppRepository.BillStatus.TERBAYAR) {
                                 TextButton(onClick = {
                                     scope.launch {
-                                        vm.repo.unpayBill(bill.id, month)
-                                        paid.value = paid.value - bill.id
+                                        when (val result = vm.repo.unpayBill(bill.id, month)) {
+                                            is AppRepository.AddResult.Ok -> paid.value = paid.value - bill.id
+                                            is AppRepository.AddResult.Error -> vm.showMessage(result.message)
+                                        }
                                     }
                                 }) { Text("Batal lunas", fontSize = 14.sp) }
                             } else {
