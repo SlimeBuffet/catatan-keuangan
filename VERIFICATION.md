@@ -37,7 +37,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 3. Bukti database dan migrasi
 
 - Database Room produksi tetap pada versi 2; migrasi terdaftar adalah `MIGRATION_1_2`.
-- CI #180 menjalankan **152 unit tests, 0 failures, 0 errors, 0 skipped**.
+- CI #180 dan #181 menjalankan **152 unit tests, 0 failures, 0 errors, 0 skipped**.
 - Dalam run #174, `RoomMigrationIntegrationTest` lulus pada kedua kasus: preservasi data versi 1 dan perbaikan hirarki/preset.
 - Snapshot v1 adalah schema fixture dari `LegacyV1Database` di source test, dengan entitas historis yang sama dan tabel kategori tanpa `parentId`. Ini bukan klaim bahwa JSON fixture tersebut diekstrak dari database milik pengguna.
 - Snapshot v2 adalah schema produksi `AppDatabase`. Keduanya memiliki 13 tabel/entity yang sama; perbedaan schema yang diharapkan hanya kolom nullable `categories.parentId`.
@@ -52,7 +52,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 | Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
 | Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
 | Build | `:app:assembleDebug` PASS pada HEAD terbaru |
-| Lint | CI #180: 0 error, 28 warning, 19 hint. Setelah cleanup state/launcher/Modifier, ulangi lint dan periksa report terbaru; warning ikon/dependency yang tetap ada harus ditinjau, bukan dihapus diam-diam |
+| Lint | CI #181: 0 error, 0 hint, 24 warning. Lima warning logo bitmap location sedang dibersihkan dengan `drawable-nodpi`; warning launcher art/dependency/ABI tetap ditinjau tanpa perubahan perilaku |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
