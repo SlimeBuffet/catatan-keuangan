@@ -1,15 +1,85 @@
 # UPGRADE-PREP — Persiapan Upgrade Versi APK "Catatan Keuangan"
 
-**Tanggal persiapan:** 2026-12-07 (pengecekan 2026-12-06 ~18:00 UTC / 2026-12-07 ~01:00 WIB)
-**Status:** SIAP DILANJUTKAN BUILD AGENT — dengan 2 catatan penting (lihat §1):
-Kotlin BUKAN 2.5.0/2.4.21, dan Compose BOM BUKAN 2026.12.00.
-Satu catatan kejujuran: `fetch-deps.py` berakhir **exit 1** — BUKAN karena artefak
-hilang, tapi karena 2 POM phantom `kotlin-stdlib:unspecified` yang tidak akan
-pernah ada di repo mana pun (lihat §3). **0 berkas gagal**; semua jar/AAR baru
-terverifikasi ada.
-**Yang TIDAK diubah dalam persiapan ini:** `app/build.gradle.kts`, `libs.versions.toml`
-(belum dibuat), kode sumber APK, konfigurasi detekt/ktlint, `tools/run-gradle.sh`.
-Yang diubah: `tools/roots-stage2.json` (versi baru) + unduhan tooling/SDK + laporan ini.
+**Tanggal persiapan awal:** 2026-12-07 (pengecekan 2026-12-06 ~18:00 UTC / 2026-12-07 ~01:00 WIB)
+**Status:** dokumen historis dari audit 7 Desember 2026. Gunakan bagian
+`Reassessment — 12 Desember 2026` di bawah sebagai koreksi untuk fakta yang
+sudah berubah. Tabel keputusan dan bukti di bagian berikut tetap dipertahankan
+sebagai rekaman alasan pada tanggal audit awal, bukan daftar versi terbaru hari ini.
+
+Satu catatan kejujuran dari pekerjaan awal: `fetch-deps.py` berakhir **exit 1** —
+bukan karena berkas artefak hilang, tetapi karena dua POM phantom
+`kotlin-stdlib:unspecified`. **0 berkas jar/AAR gagal** pada audit awal.
+
+**Yang tidak diubah dalam persiapan awal:** `app/build.gradle.kts`, `libs.versions.toml`,
+kode sumber APK, konfigurasi detekt/ktlint, `tools/run-gradle.sh`.
+Yang diubah saat itu: `tools/roots-stage2.json`, unduhan tooling/SDK dan laporan ini.
+
+---
+
+## Reassessment — 12 Desember 2026
+
+Bagian ini mengoreksi kesimpulan awal yang sudah tidak berlaku. Fakta berikut
+diperiksa kembali terhadap dokumentasi resmi Kotlin dan Android pada
+12 Desember 2026.
+
+### Koreksi fakta
+
+1. **Kotlin 2.5.0 dapat dipasangkan dengan KSP 2.3.15.** Dokumentasi resmi
+   Kotlin KSP quickstart sekarang menampilkan contoh persis pasangan
+   Kotlin/KGP `2.5.0` + `com.google.devtools.ksp` `2.3.15`. Pernyataan
+   bagian historis yang menyebut tidak ada KSP 2.4.x/2.5.x sehingga Kotlin
+   2.5.0 tidak bisa digunakan adalah keliru. Lihat
+   [KSP quickstart](https://kotlinlang.org/docs/ksp-quickstart.html).
+
+2. **Batas kompatibilitas Kotlin/KGP sudah berubah.** Tabel kompatibilitas
+   resmi JetBrains menyatakan KGP 2.5.0 fully supported dengan Gradle
+   `8.14–9.8.1` dan AGP `8.8.2–9.4.1`. KGP 2.3.20–2.3.21 tercatat
+   fully supported hanya sampai Gradle 9.3.0 dan AGP 9.0.0.
+   Project saat ini memakai Kotlin 2.3.21 + Gradle 9.9.3 + AGP 9.5.3;
+   walau CI project lulus, kombinasi tersebut berada di luar rentang
+   fully-supported pada tabel JetBrains. Keberhasilan CI proyek adalah bukti
+   empiris untuk source yang diuji, bukan pengganti matriks dukungan upstream.
+   Lihat [Kotlin Gradle compatibility](https://kotlinlang.org/docs/gradle-configure-project.html).
+
+3. **Android 17 SDK/API 37 kini tersedia sebagai preview.** Dokumentasi Android
+   menyebut AGP minimal 8.9.0-rc01 untuk mengakses API 37 dan
+   `compileSdk = 37`. Android menyarankan mengubah `targetSdk = 37` hanya
+   setelah siap mengadopsi perubahan perilaku runtime Android 17. Karena itu,
+   `compileSdk` dan `targetSdk` tidak boleh diperlakukan sebagai satu
+   keputusan. Lihat [Android 17 SDK setup](https://developer.android.com/about/versions/17/setup-sdk).
+
+4. **Compose BOM 2026.12.00 sudah tercantum sebagai stable/latest pada dokumentasi
+   Compose saat audit ini.** BOM mengatur satu set versi Compose yang saling
+   cocok; menaikkan BOM tidak boleh dilakukan terpisah dari pemeriksaan
+   `minCompileSdk` pada AAR yang terpilih, AGP, SDK platform dan seluruh
+   dependency terkait. Lihat [Compose BOM](https://developer.android.com/develop/ui/compose/bom).
+
+### Baseline aktif dan kandidat validasi
+
+- **Baseline aktif tetap tidak berubah:** Kotlin/KGP 2.3.21, KSP 2.3.15,
+  AGP 9.5.3, Gradle 9.9.3, `compileSdk=36`, `targetSdk=36`, Compose BOM
+  2026.06.01. Inilah konfigurasi yang saat ini telah dibangun dan diuji oleh
+  CI pada branch ini.
+- **Kandidat eksperimen untuk matrix teruji upstream:** Kotlin/KGP 2.5.0,
+  KSP 2.3.15, AGP 9.4.1, Gradle 9.8.1, dan `compileSdk=37`; pertahankan
+  `targetSdk=36` dahulu sampai perubahan perilaku Android 17 diuji pada
+  perangkat. Dokumentasi AGP 9.4 menunjukkan API level maksimum 37 dan
+  minimum Gradle 9.6.0; versi ini berada dalam rentang KGP 2.5.0 yang
+  didukung JetBrains.
+- Kandidat tersebut **belum diuji pada repository ini**. Jangan mengganti
+  versi aktif hanya untuk menghilangkan lint warning. Buat trial terpisah,
+  pastikan SDK Platform 37 dan Build Tools 37.x tersedia di runner,
+  resolve semua dependency dari repository yang dipakai CI, lalu jalankan
+  unit test, Room schema parity, APK build, lint, screenshot tests dan uji
+  fisik sebelum memutuskan migrasi.
+- Jangan menaikkan `targetSdk` ke 37 hanya karena `compileSdk=37` tersedia.
+  Target SDK memicu opt-in perilaku runtime baru dan memerlukan pengujian
+  tersendiri.
+
+**Kesimpulan revisi:** audit 7 Desember tetap berguna sebagai catatan historis,
+tetapi bukan lagi otoritas untuk versi terkini. Versi aktif dipertahankan
+sampai kandidat toolchain baru benar-benar lulus validasi project secara
+terpisah.
 
 ---
 

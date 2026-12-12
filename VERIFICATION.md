@@ -1,23 +1,28 @@
 # VERIFICATION.md — Catatan Keuangan Android
 
-Tanggal pembaruan: 12 Desember 2026.
+Tanggal pembaruan: 12 Desember 2026 (pascaverifikasi CI #188).
 Repository: `SlimeBuffet/catatan-keuangan`.
 Branch kerja: `fix/financial-core-hardening`.
 Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan production-ready.** Pemeriksaan terbaru yang terverifikasi adalah [Android CI #187](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48944436470) pada HEAD `eab4b329` (12 Desember 2026): **153/153 unit tests lulus**, 0 failure, 0 error, 0 skipped; verifikasi schema Room v1/v2 lulus; APK debug berhasil dibuat; dan `lintDebug` lulus dengan `abortOnError=true`. Saya membuka artifact XML secara langsung: ada **20 lint warning, 0 lint error, 0 lint fatal**. Warning meliputi target/compile SDK dan dependency yang lebih baru, ABI ChromeOS, serta asset launcher. Run #187 menggunakan workflow sebelum pembaruan versi GitHub Actions yang sedang diaudit pada commit berikutnya; CI setelah pembaruan tetap wajib lulus sebelum baseline baru dinyatakan bersih. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat, dan performance benchmark belum dilakukan.
+**Belum dinyatakan production-ready.** Verifikasi penuh terbaru adalah [Android CI #188](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48948241170) pada HEAD `79b75df108f603125dab4ab1270ef2123af7a685` (12 Desember 2026): **153/153 unit tests lulus**, 0 failure, 0 error, 0 skipped; pemeriksaan Room schema v1/v2 lulus; `:app:assembleDebug` berhasil; dan `lintDebug` lulus dengan `abortOnError=true`. XML report artifact #188 diperiksa langsung: **20 lint warning, 0 lint error, 0 lint fatal**. APK debug berukuran **46.303.077 bytes**, SHA-256 `cd36d39113888e49b32eee1366ad1590fa2467806ce1b01ebf4ae0fa233a3b5c`. Workflow juga lulus setelah GitHub Actions dipin ke commit SHA penuh dan Gradle setup memakai cache provider `basic`. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat, dan performance benchmark belum dilakukan.
 
 
 
-### CI #187 — artefak yang diperiksa langsung
+### CI #188 — artefak yang diperiksa langsung
 
-- Run: `48944436470`, commit `eab4b329da802b2fa451383b65c2a56287d20ed6`.
+- Run: `48948241170`, commit `79b75df108f603125dab4ab1270ef2123af7a685`.
 - XML test report: **153 tests, 0 failures, 0 errors, 0 skipped**.
 - XML lint report: **20 Warning issues**, tidak ada severity Error/Fatal.
-- Artifact tersedia sampai **12 Maret 2027**: `catatan-keuangan-debug`, `catatan-keuangan-unit-test-reports`, `catatan-keuangan-lint-reports`, dan `catatan-keuangan-room-schemas`.
-- Tahap `preDebugAndroidTestBuild` berstatus SKIPPED karena pipeline hanya menjalankan unit test; bukan bagian dari 153 test yang dihitung. Ini bukan bukti instrumented UI test berjalan di perangkat.
+- APK dari artifact: **46.303.077 bytes**, SHA-256
+  `cd36d39113888e49b32eee1366ad1590fa2467806ce1b01ebf4ae0fa233a3b5c`.
+- Artifact ZIP debug: 35.506.116 bytes; ini ukuran arsip artifact, bukan ukuran APK.
+- Room schema v1/v2 check, debug APK build, lint, dan keempat tahap upload artifact semuanya sukses.
+- Artifact IDs: debug `16605353664`, lint `16605533451`, unit tests `16605927165`, Room schemas `16605832647`.
+- `preDebugAndroidTestBuild` bukan bagian dari 153 unit tests; CI tidak menjalankan instrumented UI tests di HP/emulator.
+- Workflow yang diuji pada #188 mem-pin GitHub Actions ke SHA penuh: checkout v7.0.1, setup-java v6.3.0, setup-android v4.0.4, setup-gradle v6.5.0, upload-artifact v7.0.2. Gradle memakai cache provider `basic` (open source).
 
 ## 2. Perbaikan yang tersedia pada branch
 
@@ -60,11 +65,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 | Area | Bukti wajib |
 |---|---|
-| Unit test | **153/153 PASS pada CI #187** (HEAD `eab4b329`); 0 failure/error/skipped, dikonfirmasi dari XML report |
+| Unit test | **153/153 PASS pada CI #188** (HEAD `79b75df`); 0 failure/error/skipped, dikonfirmasi dari XML report |
 | Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
 | Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
-| Build | `:app:assembleDebug` PASS pada CI #187; artifact `catatan-keuangan-debug` tersedia pada run #187 (artifact ZIP 35.506.113 bytes; ukuran ZIP bukan ukuran APK) |
-| Lint | CI #187: `lintDebug` PASS; XML report memuat **20 warning, 0 error, 0 fatal**. Kategori: target/compile SDK/dependency advisories, ChromeOS ABI, launcher XML+PNG, padding launcher, dan file ikon duplikat. Evaluasi upgrade dependency/SDK dilakukan terpisah. |
+| Build | `:app:assembleDebug` PASS pada CI #188; APK 46.303.077 bytes, SHA-256 `cd36d39113888e49b32eee1366ad1590fa2467806ce1b01ebf4ae0fa233a3b5c` |
+| Lint | CI #188: `lintDebug` PASS; XML report memuat **20 warning, 0 error, 0 fatal**. Kategori: target/compile SDK/dependency advisories, ChromeOS ABI, launcher XML+PNG, padding launcher, dan file ikon duplikat. Evaluasi upgrade dependency/SDK dilakukan terpisah. |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |

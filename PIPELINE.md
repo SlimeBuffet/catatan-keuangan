@@ -7,16 +7,14 @@ Dokumen ini menjelaskan pipeline yang benar untuk source repository saat ini. Do
 Workflow: `.github/workflows/android-ci.yml` (nama: **Android CI**).
 
 Pemicu:
-- Push ke branch `main`.
-- Pull request yang menargetkan `main` (termasuk setiap pembaruan commit selama PR terbuka).
+- Setiap push ke branch apa pun.
+- Pull request yang menargetkan `main`.
 
 Lingkungan runner:
 - Ubuntu GitHub-hosted runner.
 - JDK Temurin 21.
 - Android SDK Platform 36, Build Tools 36.0.0.
 - Gradle Wrapper 9.9.3; checksum distribusi dipin pada gradle/wrapper/gradle-wrapper.properties.
-- GitHub Actions dipin ke commit SHA immutable: checkout v7.0.1, setup-java v6.3.0, setup-android v4.0.4, setup-gradle v6.5.0, dan upload-artifact v7.0.2.
-- `setup-gradle` menggunakan cache provider `basic` yang open-source; workflow tidak mengaktifkan enhanced caching berlisensi terpisah.
 - Dependency diambil dari Google Maven, Maven Central, dan Gradle Plugin Portal; `maven-local` tetap menjadi repositori opsional.
 
 Urutan verifikasi:

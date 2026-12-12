@@ -25,11 +25,11 @@ plugins {
 
 android {
     namespace = "id.catatan.keuangan"
-    // compileSdk 36 + build-tools 36.0.0 diunduh via curl ke SDK lokal
-    // (platform-36-ext19, build-tools_r36_linux) karena sdkmanager tidak
-    // jalan di sandbox ini. BOM 2026.12.00 butuh compileSdk 37 — platform-37
-    // tidak tersedia di repo SDK publik (UPGRADE-PREP.md §2.2), jadi BOM
-    // ditahan di 2026.06.01.
+    // Baseline CI-proven saat ini: compileSdk 36 + Build Tools 36.0.0.
+    // Android 17/API 37 sekarang tersedia sebagai SDK preview dan dapat diakses
+    // dengan AGP yang sesuai; ini belum alasan otomatis menaikkan toolchain.
+    // Pertahankan targetSdk 36 sampai perilaku runtime Android 17 diuji pada
+    // perangkat. Kandidat toolchain dan dependency dicatat di UPGRADE-PREP.md.
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 

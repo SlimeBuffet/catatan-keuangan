@@ -1,8 +1,9 @@
 # gradle/libs.versions.toml — SATU-SATUNYA sumber versi proyek Catatan Keuangan.
-# Dibuat code 6 (2026-12-07) dari tabel final UPGRADE-PREP.md — BUKAN angka
-# governance v1.0 mentah: Kotlin 2.3.21 + KSP 2.3.15 (KSP tidak pernah merilis
-# lini 2.4.x/2.5.x), Compose BOM 2026.06.01 (BOM 2026.12.00 butuh compileSdk 37
-# yang tidak tersedia). Sinkron dengan tools/roots-stage2.json.
+# Versi di bawah adalah baseline konservatif yang sudah lulus CI pada project ini.
+# Jangan simpulkan ini merupakan versi terbaru atau kombinasi fully-supported.
+# Koreksi 2026-12-12: Kotlin 2.5.0 dapat dipasangkan dengan KSP 2.3.15;
+# SDK Android 17/API 37 tersedia sebagai preview. Lihat UPGRADE-PREP.md untuk
+# matriks kandidat dan batasan uji. Versi aktif sengaja belum dinaikkan.
 [versions]
 kotlin = "2.3.21"
 ksp = "2.3.15"
