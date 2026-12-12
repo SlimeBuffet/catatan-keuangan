@@ -7,7 +7,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan production-ready.** CI #182 pada HEAD `97236f8` lulus penuh: 152 unit test, Room schema v1/v2 parity, APK debug, dan `lintDebug` dengan `abortOnError=true`. Laporan lint #182 berisi **0 error, 0 hint, dan 20 warning**. Warning tersisa terkait pembaruan target/compile SDK dan dependency, dukungan ABI ChromeOS, serta bentuk/duplikasi asset launcher. Warning ini bukan kegagalan build; peningkatan SDK/dependency tetap perlu diuji terpisah sebelum diadopsi. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat dan performance benchmark belum dilakukan.
+**Belum dinyatakan production-ready.** CI #186 pada HEAD `3787af3` lulus penuh: **153 unit tests**, Room schema v1/v2 parity, APK debug, dan `lintDebug` dengan `abortOnError=true`. XML report mencatat 153 tes, 0 failure, 0 error, 0 skipped. Laporan lint #186 berisi **0 error, 0 hint, dan 20 warning**. Warning tersisa terkait target/compile SDK dan dependency, dukungan ABI ChromeOS, serta bentuk/duplikasi asset launcher. Ini bukan kegagalan build; upgrade SDK/dependency tetap perlu diuji terpisah. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat, dan performance benchmark belum dilakukan.
 
 ## 2. Perbaikan yang tersedia pada branch
 
@@ -16,9 +16,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - Beranda memakai “Sisa bulan ini” untuk Masuk bulan berjalan dikurangi Keluar bulan berjalan; itu bukan proyeksi dan bukan total saldo dompet.
 - Ekspor backup baru memakai envelope `.ckbackup` AES-256-GCM dengan kunci PBKDF2-HMAC-SHA256; JSON v1–v4 lama tetap dapat diimpor.
 - Restore mempertahankan kredensial akun lokal yang sedang login dan memasangkannya dengan profil hasil restore yang cocok; password/PIN tidak pernah diekspor.
+- Ekspor backup membaca seluruh tabel Room di dalam satu transaksi baca agar snapshot tidak mencampur data dari waktu berbeda ketika pengguna masih melakukan perubahan.
 - Pembacaan file backup dibatasi 32 MiB.
 - Password/PIN profil lama yang masih memakai salted SHA-256 di-upgrade ke PBKDF2 setelah autentikasi sukses; salah password tidak mengubah hash.
 - Penghapusan/edit Uang Masuk ditolak saat saldo dompet tidak cukup untuk membalikkan transaksi; saldo tidak dibuat negatif.
+- Penghapusan target tabungan mengelompokkan refund per dompet, memeriksa batas saldo terlebih dahulu, dan membatalkan seluruh operasi bila refund tidak aman; UI menampilkan pesan error dan data target/setoran tetap tersimpan.
 - Penambahan saldo dilindungi query DAO atomik dari overflow `Long.MAX_VALUE`. Transfer, pembayaran piutang, pembatalan transaksi, serta pengembalian setoran juga memakai operasi tambah saldo yang memeriksa batas maksimum.
 - Perubahan transaksi barang memperbarui histori harga dalam satu transaksi Room. Transaksi baru dan duplikasi item menyimpan histori terkait bersama transaksi.
 - Pembatalan status lunas tagihan hanya mengubah status setelah transaksi kas terkait berhasil dibalikkan.
@@ -37,8 +39,8 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 3. Bukti database dan migrasi
 
 - Database Room produksi tetap pada versi 2; migrasi terdaftar adalah `MIGRATION_1_2`.
-- CI #180, #181, dan #182 masing-masing menjalankan **152 unit tests, 0 failures, 0 errors, 0 skipped**. Untuk HEAD saat ini, bukti utama adalah [CI #182](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48926139157).
-- Dalam CI #182, `RoomMigrationIntegrationTest` serta `Migration1To2Test` lulus; dua integration cases memeriksa pembukaan database fixture v1 oleh Room v2, preservasi data, dan perbaikan hirarki/preset.
+- CI #180–#182 masing-masing menjalankan 152 unit tests. Bukti terbaru untuk kode adalah [CI #186](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48943828806): **153 unit tests, 0 failures, 0 errors, 0 skipped** pada HEAD `3787af3`.
+- Dalam CI #186, `RoomMigrationIntegrationTest` serta `Migration1To2Test` lulus; dua integration cases memeriksa pembukaan database fixture v1 oleh Room v2, preservasi data, dan perbaikan hirarki/preset.
 - Snapshot v1 adalah fixture tes `LegacyV1Database` yang dibangun dari model entitas v1: 13 tabel sama seperti Room v2 dan tabel kategori tanpa `parentId`. Uji integrasi benar-benar membuka database fixture itu menggunakan Room v2 dan migrasi produksi. Fixture ini **bukan salinan database produksi milik pengguna**; variasi schema dari rilis lama yang pernah terpasang di perangkat nyata tetap perlu diuji saat upgrade.
 - Snapshot v2 adalah schema produksi `AppDatabase`. Keduanya memiliki 13 tabel/entity yang sama; perbedaan schema yang diharapkan hanya kolom nullable `categories.parentId`.
 - Jangan menambah versi database baru sebelum fixture ini tetap lulus dan jika ada perubahan schema selanjutnya, tambahkan migrasi dan fixture berikutnya.
@@ -48,11 +50,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 | Area | Bukti wajib |
 |---|---|
-| Unit test | **152/152 PASS pada CI #182** (HEAD `97236f8`); jalankan kembali untuk setiap HEAD baru |
+| Unit test | **153/153 PASS pada CI #186** (HEAD `3787af3`); 0 failure/error/skipped |
 | Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
 | Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
-| Build | `:app:assembleDebug` PASS pada CI #182; APK debug artifact 46,303,077 bytes (SHA-256 `c14baa1ca48028d871e787b971d7c93f7e6eadc677e060cc7f619ba805e95459`) |
-| Lint | CI #182: **0 error, 0 hint, 20 warning**. Sisanya: SDK/dependency version advisories, ChromeOS x86_64 ABI, launcher XML+PNG duplication, launcher artwork padding (5 density variants), dan duplicate icon contents. Tidak ada lint error/hint; evaluasi upgrade dependency/SDK dilakukan dalam perubahan tersendiri. |
+| Build | `:app:assembleDebug` PASS pada CI #186; APK debug 46,303,077 bytes (SHA-256 `378c854dadcc318b05c011a89cca8ef5579a8ddc2ec48f69eb4d6cc79efa3ea3`) tersedia di artifact `catatan-keuangan-debug` pada run #186 |
+| Lint | CI #186: **0 error, 0 hint, 20 warning**. Sisanya: target/compile SDK dan dependency advisories, ChromeOS x86_64 ABI, launcher XML+PNG duplication, launcher artwork padding (5 density variants), dan duplicate icon contents. Tidak ada lint error/hint. Evaluasi upgrade dependency/SDK dilakukan terpisah. |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
