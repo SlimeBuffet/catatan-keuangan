@@ -86,6 +86,22 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `restore_journal` (" +
+                "`id` INTEGER NOT NULL, " +
+                "`mode` TEXT NOT NULL, " +
+                "`bersamaActive` INTEGER NOT NULL, " +
+                "`activeSpace` TEXT NOT NULL, " +
+                "`loggedInProfileId` INTEGER, " +
+                "`portfolioName` TEXT NOT NULL, " +
+                "`lastActiveAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`))"
+        )
+    }
+}
+
 // Uang selalu Long integer Rupiah. Jangan float.
 
 @Entity(tableName = "profiles")
@@ -424,13 +440,37 @@ interface PriceDao {
     @Query("DELETE FROM price_entries") suspend fun deleteAll()
 }
 
+@Entity(tableName = "restore_journal")
+data class RestoreJournal(
+    @PrimaryKey val id: Int = 1,
+    val mode: String,
+    val bersamaActive: Boolean,
+    val activeSpace: String,
+    val loggedInProfileId: Long?,
+    val portfolioName: String,
+    val lastActiveAt: Long
+)
+
+@Dao
+interface RestoreJournalDao {
+    @Query("SELECT * FROM restore_journal WHERE id = 1 LIMIT 1")
+    suspend fun pending(): RestoreJournal?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(journal: RestoreJournal)
+
+    @Query("DELETE FROM restore_journal")
+    suspend fun deleteAll()
+}
+
 @Database(
     entities = [
         Profile::class, Wallet::class, Category::class, Transaction::class,
         Transfer::class, Budget::class, Bill::class, BillPayment::class,
-        Debt::class, DebtPayment::class, Wish::class, WishDeposit::class, PriceEntry::class
+        Debt::class, DebtPayment::class, Wish::class, WishDeposit::class, PriceEntry::class,
+        RestoreJournal::class
     ],
-    version = 2, exportSchema = true
+    version = 3, exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun profiles(): ProfileDao
@@ -443,4 +483,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun debts(): DebtDao
     abstract fun wishes(): WishDao
     abstract fun prices(): PriceDao
+    abstract fun restoreJournal(): RestoreJournalDao
 }

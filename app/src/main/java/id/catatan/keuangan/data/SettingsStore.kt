@@ -60,6 +60,27 @@ class SettingsStore(private val context: Context) {
 
     suspend fun current(): Settings = flow.first()
 
+    /**
+     * Apply every preference affected by backup restore in one DataStore
+     * transaction. The Room journal is cleared only after this edit succeeds.
+     */
+    suspend fun applyRestore(journal: RestoreJournal) = context.settingsDataStore.edit { prefs ->
+        prefs[MODE] = journal.mode
+        prefs[BERSAMA_ACTIVE] = journal.bersamaActive
+        prefs[ACTIVE_SPACE] = journal.activeSpace
+        prefs[SETUP_DONE] = true
+        if (journal.loggedInProfileId == null) {
+            prefs.remove(LOGGED_IN_PROFILE)
+        } else {
+            prefs[LOGGED_IN_PROFILE] = journal.loggedInProfileId
+        }
+        prefs[LAST_ACTIVE_AT] = journal.lastActiveAt
+        prefs.remove(INVITE_HASH)
+        prefs.remove(INVITE_EXPIRES_AT)
+        prefs[INVITE_STATUS] = "none"
+        prefs[PORTFOLIO_NAME] = journal.portfolioName
+    }
+
     suspend fun setMode(mode: String) = context.settingsDataStore.edit { it[MODE] = mode }
     suspend fun setBersamaActive(v: Boolean) = context.settingsDataStore.edit { it[BERSAMA_ACTIVE] = v }
     suspend fun setActiveSpace(space: String) = context.settingsDataStore.edit { it[ACTIVE_SPACE] = space }

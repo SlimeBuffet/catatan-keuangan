@@ -19,7 +19,7 @@ class AppRepository(context: Context) {
 
     val db: AppDatabase = Room.databaseBuilder(
         context.applicationContext, AppDatabase::class.java, "catatan-keuangan.db"
-    ).addMigrations(MIGRATION_1_2).build()
+    ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     // Code 6: fallbackToDestructiveMigration DIHAPUS — data pengguna tidak
     // boleh hilang saat naik versi DB. Migrasi 1→2 (parentId + warna + Motor)
     // terdaftar di atas; tanpa migrasi yang cocok Room akan menolak buka DB
@@ -57,6 +57,20 @@ class AppRepository(context: Context) {
                 db.categories().insertAll(additions)
             }
         }
+    }
+
+    /**
+     * Complete a restore whose Room transaction committed before its DataStore
+     * settings update finished. The journal is removed only after the atomic
+     * DataStore edit succeeds, so retrying after process death is safe.
+     */
+    suspend fun recoverPendingRestore(): Boolean {
+        val journal = db.restoreJournal().pending() ?: return false
+        settings.applyRestore(journal)
+        db.withTransaction {
+            db.restoreJournal().deleteAll()
+        }
+        return true
     }
 
     /**
@@ -1006,6 +1020,7 @@ class AppRepository(context: Context) {
             db.wishes().deleteAllDeposits()
             db.prices().deleteAll()
             db.profiles().deleteAll()
+            db.restoreJournal().deleteAll()
             action()
         }
     }
