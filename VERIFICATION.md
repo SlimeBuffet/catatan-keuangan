@@ -7,7 +7,17 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan production-ready.** CI #186 pada HEAD `3787af3` lulus penuh: **153 unit tests**, Room schema v1/v2 parity, APK debug, dan `lintDebug` dengan `abortOnError=true`. XML report mencatat 153 tes, 0 failure, 0 error, 0 skipped. Laporan lint #186 berisi **0 error, 0 hint, dan 20 warning**. Warning tersisa terkait target/compile SDK dan dependency, dukungan ABI ChromeOS, serta bentuk/duplikasi asset launcher. Ini bukan kegagalan build; upgrade SDK/dependency tetap perlu diuji terpisah. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat, dan performance benchmark belum dilakukan.
+**Belum dinyatakan production-ready.** Pemeriksaan terbaru yang terverifikasi adalah [Android CI #187](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48944436470) pada HEAD `eab4b329` (12 Desember 2026): **153/153 unit tests lulus**, 0 failure, 0 error, 0 skipped; verifikasi schema Room v1/v2 lulus; APK debug berhasil dibuat; dan `lintDebug` lulus dengan `abortOnError=true`. Saya membuka artifact XML secara langsung: ada **20 lint warning, 0 lint error, 0 lint fatal**. Warning meliputi target/compile SDK dan dependency yang lebih baru, ABI ChromeOS, serta asset launcher. Run #187 menggunakan workflow sebelum pembaruan versi GitHub Actions yang sedang diaudit pada commit berikutnya; CI setelah pembaruan tetap wajib lulus sebelum baseline baru dinyatakan bersih. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat, dan performance benchmark belum dilakukan.
+
+
+
+### CI #187 — artefak yang diperiksa langsung
+
+- Run: `48944436470`, commit `eab4b329da802b2fa451383b65c2a56287d20ed6`.
+- XML test report: **153 tests, 0 failures, 0 errors, 0 skipped**.
+- XML lint report: **20 Warning issues**, tidak ada severity Error/Fatal.
+- Artifact tersedia sampai **12 Maret 2027**: `catatan-keuangan-debug`, `catatan-keuangan-unit-test-reports`, `catatan-keuangan-lint-reports`, dan `catatan-keuangan-room-schemas`.
+- Tahap `preDebugAndroidTestBuild` berstatus SKIPPED karena pipeline hanya menjalankan unit test; bukan bagian dari 153 test yang dihitung. Ini bukan bukti instrumented UI test berjalan di perangkat.
 
 ## 2. Perbaikan yang tersedia pada branch
 
@@ -39,7 +49,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 3. Bukti database dan migrasi
 
 - Database Room produksi tetap pada versi 2; migrasi terdaftar adalah `MIGRATION_1_2`.
-- CI #180–#182 masing-masing menjalankan 152 unit tests. Bukti terbaru untuk kode adalah [CI #186](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48943828806): **153 unit tests, 0 failures, 0 errors, 0 skipped** pada HEAD `3787af3`.
+- CI #180–#182 masing-masing menjalankan 152 unit tests. CI #186 membuktikan kode `3787af3` dengan 153 tes lulus. Verifikasi lebih baru adalah [CI #187](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48944436470) pada HEAD `eab4b329`: **153 unit tests, 0 failures, 0 errors, 0 skipped**. Angka tersebut dikonfirmasi dari XML test report artifact #187, bukan hanya ringkasan status job.
 - Dalam CI #186, `RoomMigrationIntegrationTest` serta `Migration1To2Test` lulus; dua integration cases memeriksa pembukaan database fixture v1 oleh Room v2, preservasi data, dan perbaikan hirarki/preset.
 - Snapshot v1 adalah fixture tes `LegacyV1Database` yang dibangun dari model entitas v1: 13 tabel sama seperti Room v2 dan tabel kategori tanpa `parentId`. Uji integrasi benar-benar membuka database fixture itu menggunakan Room v2 dan migrasi produksi. Fixture ini **bukan salinan database produksi milik pengguna**; variasi schema dari rilis lama yang pernah terpasang di perangkat nyata tetap perlu diuji saat upgrade.
 - Snapshot v2 adalah schema produksi `AppDatabase`. Keduanya memiliki 13 tabel/entity yang sama; perbedaan schema yang diharapkan hanya kolom nullable `categories.parentId`.
@@ -50,11 +60,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 | Area | Bukti wajib |
 |---|---|
-| Unit test | **153/153 PASS pada CI #186** (HEAD `3787af3`); 0 failure/error/skipped |
+| Unit test | **153/153 PASS pada CI #187** (HEAD `eab4b329`); 0 failure/error/skipped, dikonfirmasi dari XML report |
 | Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
 | Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
-| Build | `:app:assembleDebug` PASS pada CI #186; APK debug 46,303,077 bytes (SHA-256 `378c854dadcc318b05c011a89cca8ef5579a8ddc2ec48f69eb4d6cc79efa3ea3`) tersedia di artifact `catatan-keuangan-debug` pada run #186 |
-| Lint | CI #186: **0 error, 0 hint, 20 warning**. Sisanya: target/compile SDK dan dependency advisories, ChromeOS x86_64 ABI, launcher XML+PNG duplication, launcher artwork padding (5 density variants), dan duplicate icon contents. Tidak ada lint error/hint. Evaluasi upgrade dependency/SDK dilakukan terpisah. |
+| Build | `:app:assembleDebug` PASS pada CI #187; artifact `catatan-keuangan-debug` tersedia pada run #187 (artifact ZIP 35.506.113 bytes; ukuran ZIP bukan ukuran APK) |
+| Lint | CI #187: `lintDebug` PASS; XML report memuat **20 warning, 0 error, 0 fatal**. Kategori: target/compile SDK/dependency advisories, ChromeOS ABI, launcher XML+PNG, padding launcher, dan file ikon duplikat. Evaluasi upgrade dependency/SDK dilakukan terpisah. |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
