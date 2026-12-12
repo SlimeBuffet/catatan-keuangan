@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -85,9 +86,9 @@ fun CatatUangScreen(vm: AppViewModel, onDone: () -> Unit) {
     var fieldsReady by remember(editId) { mutableStateOf(editId == null) }
 
     var kind by remember(editId) { mutableStateOf(startKind) }
-    var amount by remember(editId) { mutableStateOf(0L) }
+    var amount by remember(editId) { mutableLongStateOf(0L) }
     var date by remember(editId) { mutableStateOf(startDate) }
-    var categoryId by remember(editId) { mutableStateOf(if (startKind == "masuk") 11L else 1L) }
+    var categoryId by remember(editId) { mutableLongStateOf(if (startKind == "masuk") 11L else 1L) }
     var walletId by remember(editId) { mutableStateOf<Long?>(null) }
     var note by remember(editId) { mutableStateOf("") }
     var priceItemName by remember(editId) { mutableStateOf("") }

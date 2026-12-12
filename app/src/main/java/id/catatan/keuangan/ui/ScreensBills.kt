@@ -37,6 +37,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -295,9 +297,9 @@ fun BillFormDialog(vm: AppViewModel, onClose: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var presetKey by remember { mutableStateOf("pln") }
     var customName by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf(0L) }
+    var amount by remember { mutableLongStateOf(0L) }
     var amountError by remember { mutableStateOf<String?>(null) }
-    var dueDay by remember { mutableStateOf(1) }
+    var dueDay by remember { mutableIntStateOf(1) }
     var isSubscription by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -503,7 +505,7 @@ fun CitaCitaScreen(vm: AppViewModel) {
 
     if (showAdd) {
         var name by remember { mutableStateOf("") }
-        var target by remember { mutableStateOf(0L) }
+        var target by remember { mutableLongStateOf(0L) }
         var owner by remember { mutableStateOf("bersama") }
         var addError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
@@ -588,7 +590,7 @@ fun CitaCitaScreen(vm: AppViewModel) {
     if (depositWish != null) {
         val wish = depositWish!!
         var walletId by remember { mutableStateOf<Long?>(wallets.filter { it.space == settings.activeSpace }.firstOrNull()?.id) }
-        var amount by remember { mutableStateOf(0L) }
+        var amount by remember { mutableLongStateOf(0L) }
         var depositError by remember { mutableStateOf<String?>(null) }
         val selectedWallet = wallets.firstOrNull { it.id == walletId }
         val insufficient = selectedWallet != null && amount > selectedWallet.balance
@@ -795,7 +797,7 @@ fun UtangScreen(vm: AppViewModel) {
     if (showAdd) {
         var kind by remember { mutableStateOf("utang") }
         var person by remember { mutableStateOf("") }
-        var amount by remember { mutableStateOf(0L) }
+        var amount by remember { mutableLongStateOf(0L) }
         var dueDate by remember { mutableStateOf("") }
         var note by remember { mutableStateOf("") }
         var addError by remember { mutableStateOf<String?>(null) }
@@ -914,7 +916,7 @@ fun UtangScreen(vm: AppViewModel) {
     if (payDebt != null) {
         val debt = payDebt!!
         val remaining = debt.amount - debt.paidAmount
-        var amount by remember { mutableStateOf(0L) }
+        var amount by remember { mutableLongStateOf(0L) }
         var useWallet by remember { mutableStateOf(true) }
         var walletId by remember { mutableStateOf<Long?>(wallets.filter { it.space == settings.activeSpace }.firstOrNull()?.id) }
         var payError by remember { mutableStateOf<String?>(null) }

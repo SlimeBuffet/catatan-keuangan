@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -831,7 +832,7 @@ private fun formatDate(epochMs: Long): String {
 
 fun SetupScreen(vm: AppViewModel, onFinished: () -> Unit, onLogin: () -> Unit = {}) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var step by remember { mutableStateOf(0) } // 0 sambutan, 1 daftar, 2 mode, 3 undang
+    var step by remember { mutableIntStateOf(0) } // 0 sambutan, 1 daftar, 2 mode, 3 undang
     var mode by remember { mutableStateOf("bersama") }
     var name by remember { mutableStateOf("") }
     var role by remember { mutableStateOf("suami") }
@@ -1245,8 +1246,8 @@ fun LockScreen(vm: AppViewModel) {
     val me by vm.me.collectAsStateWithLifecycle()
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var wrongCount by remember { mutableStateOf(0) }
-    var lockSecondsLeft by remember { mutableStateOf(0) }
+    var wrongCount by remember { mutableIntStateOf(0) }
+    var lockSecondsLeft by remember { mutableIntStateOf(0) }
     var unlocking by remember { mutableStateOf(false) }
 
     // Hitung mundur 30 detik setelah 3x PIN salah (P1-5).

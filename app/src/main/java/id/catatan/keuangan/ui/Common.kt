@@ -61,8 +61,8 @@ fun SectionTitle(text: String) {
 fun AmountField(
     value: Long,
     onValueChange: (Long) -> Unit,
-    label: String = "Jumlah",
     modifier: Modifier = Modifier,
+    label: String = "Jumlah",
     error: String? = null,
     enabled: Boolean = true
 ) {

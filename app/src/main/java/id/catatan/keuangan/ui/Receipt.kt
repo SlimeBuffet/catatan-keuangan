@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -128,7 +129,7 @@ fun FotoStrukScreen(vm: AppViewModel, onDone: () -> Unit) {
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var strips by remember { mutableStateOf<List<List<String>>>(emptyList()) }
     var items by remember { mutableStateOf<List<ReviewItem>>(emptyList()) }
-    var receiptTotal by remember { mutableStateOf(0L) }
+    var receiptTotal by remember { mutableLongStateOf(0L) }
     var storeName by remember { mutableStateOf("") }
     var receiptDate by remember { mutableStateOf(todayIso()) }
     var receiptDateManuallySelected by remember { mutableStateOf(false) }

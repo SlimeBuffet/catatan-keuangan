@@ -7,7 +7,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan production-ready.** CI #176 membuktikan 147 unit test lulus, schema Room v1/v2 cocok, APK debug berhasil dibangun dan task lint berhasil. Report lint #176 tetap memiliki 2 error (MissingClass pada provider Startup dan NonObservableLocale) sebelum perbaikan terbaru; HEAD berikutnya mengubah keduanya dan menjadikan lint error sebagai hard fail, menunggu verifikasi CI berikutnya. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat dan performance benchmark belum dilakukan.
+**Belum dinyatakan production-ready.** CI #180 pada HEAD `7ef8813` lulus penuh: 152 unit test, Room schema v1/v2 parity, debug APK, dan lint dengan `abortOnError=true`. Laporan lint #180 berisi 0 error, 28 warning, 19 hint. Sebagian warning adalah dependency/SDK/ABI yang sengaja dipin; warning resource/icon dan hint Compose sedang ditangani bertahap. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat dan performance benchmark belum dilakukan.
 
 ## 2. Perbaikan yang tersedia pada branch
 
@@ -19,6 +19,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - Pembacaan file backup dibatasi 32 MiB.
 - Password/PIN profil lama yang masih memakai salted SHA-256 di-upgrade ke PBKDF2 setelah autentikasi sukses; salah password tidak mengubah hash.
 - Penghapusan/edit Uang Masuk ditolak saat saldo dompet tidak cukup untuk membalikkan transaksi; saldo tidak dibuat negatif.
+- Penambahan saldo dilindungi query DAO atomik dari overflow `Long.MAX_VALUE`. Transfer, pembayaran piutang, pembatalan transaksi, serta pengembalian setoran juga memakai operasi tambah saldo yang memeriksa batas maksimum.
 - Perubahan transaksi barang memperbarui histori harga dalam satu transaksi Room. Transaksi baru dan duplikasi item menyimpan histori terkait bersama transaksi.
 - Pembatalan status lunas tagihan hanya mengubah status setelah transaksi kas terkait berhasil dibalikkan.
 - Room schema export aktif melalui KSP. Snapshot schema Room v2 dan fixture schema v1 terversi dalam bentuk gzip.
@@ -36,7 +37,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 3. Bukti database dan migrasi
 
 - Database Room produksi tetap pada versi 2; migrasi terdaftar adalah `MIGRATION_1_2`.
-- CI #174 menjalankan **147 unit tests, 0 failures, 0 errors, 0 skipped**.
+- CI #180 menjalankan **152 unit tests, 0 failures, 0 errors, 0 skipped**.
 - Dalam run #174, `RoomMigrationIntegrationTest` lulus pada kedua kasus: preservasi data versi 1 dan perbaikan hirarki/preset.
 - Snapshot v1 adalah schema fixture dari `LegacyV1Database` di source test, dengan entitas historis yang sama dan tabel kategori tanpa `parentId`. Ini bukan klaim bahwa JSON fixture tersebut diekstrak dari database milik pengguna.
 - Snapshot v2 adalah schema produksi `AppDatabase`. Keduanya memiliki 13 tabel/entity yang sama; perbedaan schema yang diharapkan hanya kolom nullable `categories.parentId`.
@@ -47,11 +48,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 | Area | Bukti wajib |
 |---|---|
-| Unit test | 147/147 PASS pada CI #174; jalankan kembali untuk setiap HEAD baru |
+| Unit test | 152/152 PASS pada CI #180; jalankan kembali untuk setiap HEAD baru |
 | Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
 | Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
 | Build | `:app:assembleDebug` PASS pada HEAD terbaru |
-| Lint | `abortOnError=true`; 0 error wajib pada HEAD terbaru. Warning dan hint ditinjau dari artifact `catatan-keuangan-lint-reports` |
+| Lint | CI #180: 0 error, 28 warning, 19 hint. Setelah cleanup state/launcher/Modifier, ulangi lint dan periksa report terbaru; warning ikon/dependency yang tetap ada harus ditinjau, bukan dihapus diam-diam |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |

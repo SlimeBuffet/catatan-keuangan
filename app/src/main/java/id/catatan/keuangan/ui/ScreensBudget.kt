@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -131,7 +132,7 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
 
     var showAdd by remember { mutableStateOf(false) }
     var addCategoryId by remember { mutableStateOf<Long?>(null) }
-    var addLimit by remember { mutableStateOf(0L) }
+    var addLimit by remember { mutableLongStateOf(0L) }
     var addOwner by remember { mutableStateOf("bersama") }
     var deleteTarget by remember { mutableStateOf<Pair<id.catatan.keuangan.data.Category, Budget>?>(null) }
 
@@ -325,11 +326,11 @@ fun BatasScreen(vm: AppViewModel, onNavigate: (String) -> Unit = {}) {
     }
 
     if (showAdd) {
-        var selCat by remember { mutableStateOf(addCategoryId ?: (withoutBudget.firstOrNull()?.id ?: 1L)) }
-        var limit by remember { mutableStateOf(addLimit) }
+        var selCat by remember { mutableLongStateOf(addCategoryId ?: (withoutBudget.firstOrNull()?.id ?: 1L)) }
+        var limit by remember { mutableLongStateOf(addLimit) }
         var owner by remember { mutableStateOf(addOwner) }
         var limitError by remember { mutableStateOf<String?>(null) }
-        var suggestForSel by remember { mutableStateOf(0L) }
+        var suggestForSel by remember { mutableLongStateOf(0L) }
         var showCategoryPicker by remember { mutableStateOf(false) }
         var categorySearch by remember { mutableStateOf("") }
         LaunchedEffect(selCat, month, settings.activeSpace) {
@@ -629,7 +630,7 @@ fun DompetScreen(vm: AppViewModel) {
 private fun WalletEditDialog(vm: AppViewModel, wallet: Wallet, onClose: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var nickname by remember { mutableStateOf(wallet.nickname) }
-    var balance by remember { mutableStateOf(wallet.balance) }
+    var balance by remember { mutableLongStateOf(wallet.balance) }
     var confirm by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
@@ -688,7 +689,7 @@ fun WalletFormDialog(vm: AppViewModel, onClose: () -> Unit, onSaved: () -> Unit)
     var customName by remember { mutableStateOf("") }
     var nickname by remember { mutableStateOf("") }
     var owner by remember { mutableStateOf("bersama") }
-    var balance by remember { mutableStateOf(0L) }
+    var balance by remember { mutableLongStateOf(0L) }
 
     val options = when (type) {
         "Bank" -> WalletOptions.banks
@@ -799,7 +800,7 @@ fun TransferDialog(vm: AppViewModel, kind: String, presetFromId: Long?, onClose:
     val visible = wallets.filter { it.space == settings.activeSpace }
     var fromId by remember { mutableStateOf(presetFromId ?: visible.firstOrNull()?.id) }
     var toId by remember { mutableStateOf<Long?>(visible.firstOrNull { it.id != fromId }?.id) }
-    var amount by remember { mutableStateOf(0L) }
+    var amount by remember { mutableLongStateOf(0L) }
     var note by remember { mutableStateOf("") }
     var transferKind by remember { mutableStateOf(kind) }
 
