@@ -139,15 +139,26 @@ fun hashSecret(secret: String, salt: String): String {
     }
 }
 
-/** Accepts new PBKDF2 hashes and legacy salted SHA-256 hashes during migration. */
-fun verifySecret(secret: String, salt: String, expectedHash: String): Boolean {
+/** Result of checking a stored secret hash; LEGACY_SHA256 is upgraded after successful login. */
+enum class SecretHashStatus { INVALID, PBKDF2, LEGACY_SHA256 }
+
+/** Checks the current PBKDF2 format first, then the historical salted SHA-256 format. */
+fun verifySecretStatus(secret: String, salt: String, expectedHash: String): SecretHashStatus {
     val expected = expectedHash.toByteArray(Charsets.US_ASCII)
     val current = hashSecret(secret, salt).toByteArray(Charsets.US_ASCII)
-    if (MessageDigest.isEqual(current, expected)) return true
+    if (MessageDigest.isEqual(current, expected)) return SecretHashStatus.PBKDF2
 
     val legacy = sha256Hex("$salt:$secret").toByteArray(Charsets.US_ASCII)
-    return MessageDigest.isEqual(legacy, expected)
+    return if (MessageDigest.isEqual(legacy, expected)) {
+        SecretHashStatus.LEGACY_SHA256
+    } else {
+        SecretHashStatus.INVALID
+    }
 }
+
+/** Backward-compatible boolean verifier for existing call sites and tests. */
+fun verifySecret(secret: String, salt: String, expectedHash: String): Boolean =
+    verifySecretStatus(secret, salt, expectedHash) != SecretHashStatus.INVALID
 
 // ---------------------------------------------------------------------------
 // Matematika Batas Belanja

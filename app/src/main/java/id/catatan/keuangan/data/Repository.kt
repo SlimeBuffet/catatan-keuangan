@@ -8,7 +8,8 @@ import id.catatan.keuangan.util.hashSecret
 import id.catatan.keuangan.util.newSalt
 import id.catatan.keuangan.util.rolloverFrom
 import id.catatan.keuangan.util.sha256Hex
-import id.catatan.keuangan.util.verifySecret
+import id.catatan.keuangan.util.SecretHashStatus
+import id.catatan.keuangan.util.verifySecretStatus
 import id.catatan.keuangan.util.todayIso
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -174,21 +175,43 @@ class AppRepository(context: Context) {
         db.profiles().update(p.copy(pinHash = "$salt:${hashSecret(newPin, salt)}"))
     }
 
-    private fun checkSecret(stored: String?, secret: String): Boolean {
-        if (stored == null) return false
+    private fun secretHashStatus(stored: String?, secret: String): SecretHashStatus {
+        if (stored == null) return SecretHashStatus.INVALID
         val parts = stored.split(":")
-        if (parts.size != 2) return false
-        return verifySecret(secret, parts[0], parts[1])
+        if (parts.size != 2) return SecretHashStatus.INVALID
+        return verifySecretStatus(secret, parts[0], parts[1])
     }
 
+    private fun checkSecret(stored: String?, secret: String): Boolean =
+        secretHashStatus(stored, secret) != SecretHashStatus.INVALID
+
+    /** Successful legacy authentication upgrades the old fast hash without asking for a reset. */
     suspend fun login(email: String, password: String): Profile? {
         val p = db.profiles().byEmail(email.trim().lowercase()) ?: return null
-        return if (checkSecret(p.passwordHash, password)) p else null
+        return when (secretHashStatus(p.passwordHash, password)) {
+            SecretHashStatus.INVALID -> null
+            SecretHashStatus.PBKDF2 -> p
+            SecretHashStatus.LEGACY_SHA256 -> {
+                val salt = newSalt()
+                val upgraded = p.copy(passwordHash = "$salt:${hashSecret(password, salt)}")
+                db.profiles().update(upgraded)
+                upgraded
+            }
+        }
     }
 
+    /** PIN is convenience-lock protection; upgrade legacy hashes on successful use too. */
     suspend fun checkPin(profileId: Long, pin: String): Boolean {
         val p = db.profiles().byId(profileId) ?: return false
-        return checkSecret(p.pinHash, pin)
+        return when (secretHashStatus(p.pinHash, pin)) {
+            SecretHashStatus.INVALID -> false
+            SecretHashStatus.PBKDF2 -> true
+            SecretHashStatus.LEGACY_SHA256 -> {
+                val salt = newSalt()
+                db.profiles().update(p.copy(pinHash = "$salt:${hashSecret(pin, salt)}"))
+                true
+            }
+        }
     }
 
     suspend fun changePassword(profileId: Long, oldPassword: String, newPassword: String): Boolean {
