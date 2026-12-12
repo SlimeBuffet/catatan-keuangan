@@ -1,13 +1,13 @@
 # VERIFICATION.md — Catatan Keuangan Android
 
-Tanggal pembaruan: 12 Desember 2026 (pascaverifikasi CI #188).
+Tanggal pembaruan: 12 Desember 2026 (pascaverifikasi CI #191).
 Repository: `SlimeBuffet/catatan-keuangan`.
 Branch kerja: `fix/financial-core-hardening`.
 Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan production-ready.** Verifikasi penuh terbaru adalah [Android CI #188](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48948241170) pada HEAD `79b75df108f603125dab4ab1270ef2123af7a685` (12 Desember 2026): **153/153 unit tests lulus**, 0 failure, 0 error, 0 skipped; pemeriksaan Room schema v1/v2 lulus; `:app:assembleDebug` berhasil; dan `lintDebug` lulus dengan `abortOnError=true`. XML report artifact #188 diperiksa langsung: **20 lint warning, 0 lint error, 0 lint fatal**. APK debug berukuran **46.303.077 bytes**, SHA-256 `cd36d39113888e49b32eee1366ad1590fa2467806ce1b01ebf4ae0fa233a3b5c`. Workflow juga lulus setelah GitHub Actions dipin ke commit SHA penuh dan Gradle setup memakai cache provider `basic`. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat, dan performance benchmark belum dilakukan.
+**Belum dinyatakan production-ready.** Verifikasi penuh terbaru adalah [Android CI #191](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48950744971) pada HEAD `ddbb0d1ddb073c1e6371ff74ec7c228f34af4f75` (12 Desember 2026): **155/155 unit tests lulus**, 0 failure, 0 error, 0 skipped; migrasi Room v1→v2→v3 dan v2→v3 lulus; pemeriksaan schema Room v1/v2/v3 lulus; `:app:assembleDebug` berhasil; dan `lintDebug` lulus dengan `abortOnError=true`. XML report artifact #191 diperiksa langsung: **20 lint warning, 0 lint error, 0 lint fatal**. APK debug berukuran **46.319.461 bytes**, SHA-256 `e72c32b4c7c629d9ccbff3d20329f7de912f06034b9d7d0f6a2a705df2eecc45`. Snapshot Room v3 dari output KSP kini disimpan di Git dan workflow berikutnya akan membandingkannya byte-per-byte. Pengujian process-kill di HP nyata, kamera/OCR fisik, TalkBack, font scaling, dan performance benchmark belum dilakukan.
 
 
 
@@ -22,7 +22,19 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - Room schema v1/v2 check, debug APK build, lint, dan keempat tahap upload artifact semuanya sukses.
 - Artifact IDs: debug `16605353664`, lint `16605533451`, unit tests `16605927165`, Room schemas `16605832647`.
 - `preDebugAndroidTestBuild` bukan bagian dari 153 unit tests; CI tidak menjalankan instrumented UI tests di HP/emulator.
-- Workflow yang diuji pada #188 mem-pin GitHub Actions ke SHA penuh: checkout v7.0.1, setup-java v6.3.0, setup-android v4.0.4, setup-gradle v6.5.0, upload-artifact v7.0.2. Gradle memakai cache provider `basic` (open source).
+- Workflow yang diuji pada #188 dan #191 mem-pin GitHub Actions ke SHA penuh: checkout v7.0.1, setup-java v6.3.0, setup-android v4.0.4, setup-gradle v6.5.0, upload-artifact v7.0.2. Gradle memakai cache provider `basic` (open source).
+
+### CI #191 — pemulihan Room/DataStore dan schema v3
+
+- Run: `48950744971`, commit `ddbb0d1ddb073c1e6371ff74ec7c228f34af4f75`, conclusion **SUCCESS**.
+- XML test report: **155 tests, 0 failures, 0 errors, 0 skipped**.
+- `BackupRestoreIdentityTest`: 3 tests PASS, termasuk replay journal setelah repository ditutup dan dibuka ulang, serta memastikan journal hilang setelah restore normal.
+- `RoomMigrationIntegrationTest`: 3 tests PASS; database v1 melewati migrasi 1→2→3, database v2 melewati migrasi 2→3, dan data finansial lama tetap ada.
+- Room schema: v2 historis dibaca dari snapshot; v3 hasil KSP tervalidasi berisi tepat satu tabel tambahan `restore_journal`; semua 13 tabel dan field lama tidak berubah.
+- Debug APK: **46.319.461 bytes**, SHA-256 `e72c32b4c7c629d9ccbff3d20329f7de912f06034b9d7d0f6a2a705df2eecc45`.
+- Lint: **20 Warning issues**, 0 Error, 0 Fatal.
+- Artifact IDs: debug `16607590044`, lint `16607385886`, unit tests `16606757290`, Room schemas `16606512700`.
+- Snapshot gzip untuk Room v3 dari artifact #191 disimpan di `app/schemas/id.catatan.keuangan.data.AppDatabase/3.json.gz`; run setelah ini memeriksa snapshot tersebut secara byte-per-byte.
 
 ## 2. Perbaikan yang tersedia pada branch
 
@@ -40,10 +52,10 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 - Penambahan saldo dilindungi query DAO atomik dari overflow `Long.MAX_VALUE`. Transfer, pembayaran piutang, pembatalan transaksi, serta pengembalian setoran juga memakai operasi tambah saldo yang memeriksa batas maksimum.
 - Perubahan transaksi barang memperbarui histori harga dalam satu transaksi Room. Transaksi baru dan duplikasi item menyimpan histori terkait bersama transaksi.
 - Pembatalan status lunas tagihan hanya mengubah status setelah transaksi kas terkait berhasil dibalikkan.
-- Room schema export aktif melalui KSP. Snapshot historis v2 dan fixture v1 disimpan gzip; schema v3 diverifikasi struktural dan artifact run bootstrap pertama harus dikomit sebagai `3.json.gz` sebelum release.
-- CI membandingkan fixture v1 dengan output KSP byte-per-byte, membaca snapshot historis v2, lalu memastikan schema v3 mempertahankan 13 tabel v2 dan hanya menambah `restore_journal`.
+- Room schema export aktif melalui KSP. Snapshot historis v2, fixture v1, dan snapshot Room v3 disimpan gzip di Git.
+- CI membandingkan fixture v1 dan snapshot v3 dengan output KSP byte-per-byte, membaca snapshot historis v2, lalu memastikan schema v3 mempertahankan 13 tabel v2 dan hanya menambah `restore_journal`.
 - `Migration1To2Test` menguji SQL migrasi termasuk benturan ID kategori custom 23/24.
-- `RoomMigrationIntegrationTest` membuat database Room v1 dari fixture historis, membuka database itu dengan Room v2 + migrasi produksi, dan memeriksa preservasi transaksi/dompet/kategori custom serta hierarchy kategori dan preset tagihan.
+- `RoomMigrationIntegrationTest` membuka database fixture v1 dengan Room v3 melalui rantai migrasi 1→2→3 dan database v2 melalui migrasi 2→3; ketiga integration tests memeriksa preservasi data finansial.
 - Workflow PR memakai event `pull_request`; push verification dijalankan pada `main`.
 - Workflow mengunggah laporan Android lint (HTML/XML) agar error/warning dapat ditinjau, bukan hanya mengandalkan exit code task.
 - AndroidX Startup Runtime dideklarasikan eksplisit agar `InitializationProvider` dapat diresolusikan; provider ditandai `exported=false` dan metadata EmojiCompat tetap dihapus.
@@ -66,11 +78,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 | Area | Bukti wajib |
 |---|---|
-| Unit test | **153/153 PASS pada CI #188** (HEAD `79b75df`); 0 failure/error/skipped, dikonfirmasi dari XML report |
-| Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
-| Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
-| Build | `:app:assembleDebug` PASS pada CI #188; APK 46.303.077 bytes, SHA-256 `cd36d39113888e49b32eee1366ad1590fa2467806ce1b01ebf4ae0fa233a3b5c` |
-| Lint | CI #188: `lintDebug` PASS; XML report memuat **20 warning, 0 error, 0 fatal**. Kategori: target/compile SDK/dependency advisories, ChromeOS ABI, launcher XML+PNG, padding launcher, dan file ikon duplikat. Evaluasi upgrade dependency/SDK dilakukan terpisah. |
+| Unit test | **155/155 PASS pada CI #191** (HEAD `ddbb0d1`); 0 failure/error/skipped, dikonfirmasi dari XML report |
+| Room migration | v1→v2→v3 dan v2→v3 diuji; 3 integration cases PASS pada CI #191 |
+| Room schema | Snapshot v1/v2/v3 terversi; fixture v1 dan snapshot v3 dicocokkan byte-per-byte dengan output KSP |
+| Build | `:app:assembleDebug` PASS pada CI #191; APK 46.319.461 bytes, SHA-256 `e72c32b4c7c629d9ccbff3d20329f7de912f06034b9d7d0f6a2a705df2eecc45` |
+| Lint | CI #191: `lintDebug` PASS; XML report memuat **20 warning, 0 error, 0 fatal**. Warning non-fatal tetap diarsipkan untuk triage; upgrade SDK/dependency tidak dicampur tanpa matrix kompatibilitas. |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Test journal recovery setelah simulasi process death + test sesi/kredensial/ruang aktif; migrasi v2→v3 diuji langsung |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
@@ -80,8 +92,8 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 5. Risiko yang masih terbuka
 
-- **Database Room aktif belum memakai enkripsi tambahan di tingkat SQLite/aplikasi.** Android app-private storage tetap mengandalkan sandbox dan enkripsi perangkat Android; backup file terenkripsi tidak sama dengan enkripsi database aktif. SQLCipher belum diaktifkan karena memerlukan migrasi data lama, backup otomatis, recovery dan rollback yang diuji.
-- Room dan DataStore tetap dua storage engine, bukan satu ACID transaction. Durable Room journal + atomic DataStore edit + startup replay membuat proses pulih idempotently setelah process death; uji process kill di perangkat nyata masih diperlukan.
+- **Database Room aktif belum memakai enkripsi tambahan di tingkat SQLite/aplikasi.** Android app-private storage tetap mengandalkan sandbox dan enkripsi perangkat Android; backup file terenkripsi tidak sama dengan enkripsi database aktif. SQLCipher belum diaktifkan. Rencana migrasi, key management, rollback, dan test gate dicatat di `DATABASE-ENCRYPTION-PLAN.md`.
+- Room dan DataStore tetap dua storage engine, bukan satu ACID transaction. Durable Room journal + atomic DataStore edit + startup replay sudah diuji dengan simulasi restart repository pada CI #191; uji kill-process sesungguhnya pada perangkat tetap diperlukan.
 - Profil keluarga masih memakai role Suami/Istri, belum stable member IDs dan permission model generik.
 - Tidak ada cloud sync atau sinkronisasi antar-HP; Mode Bersama masih satu perangkat.
 - Draft transaksi/OCR belum tahan process death; crop/rotate/perspective, confidence dan idempotency OCR masih terbuka.

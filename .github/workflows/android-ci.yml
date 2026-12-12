@@ -62,19 +62,23 @@ jobs:
           app_schema_dir="app/schemas/id.catatan.keuangan.data.AppDatabase"
           v1_schema_dir="app/schemas/id.catatan.keuangan.data.LegacyV1Database"
           test -s "$app_schema_dir/2.json.gz"
+          test -s "$app_schema_dir/3.json.gz"
           test -s "$v1_schema_dir/1.json.gz"
           gzip -dc "$v1_schema_dir/1.json.gz" > "$v1_schema_dir/1.json"
+          gzip -dc "$app_schema_dir/3.json.gz" > "$app_schema_dir/3.json"
           python3 - <<'PY'
           import gzip
           import json
           from pathlib import Path
 
-          path = Path("app/schemas/id.catatan.keuangan.data.AppDatabase/2.json.gz")
-          with gzip.open(path, "rt", encoding="utf-8") as stream:
-              schema = json.load(stream)
-          assert schema["database"]["version"] == 2
-          assert schema["database"].get("identityHash")
-          print("Historical Room v2 production schema fixture is present")
+          app_dir = Path("app/schemas/id.catatan.keuangan.data.AppDatabase")
+          with gzip.open(app_dir / "2.json.gz", "rt", encoding="utf-8") as stream:
+              v2 = json.load(stream)["database"]
+          with gzip.open(app_dir / "3.json.gz", "rt", encoding="utf-8") as stream:
+              v3 = json.load(stream)["database"]
+          assert v2["version"] == 2 and v2.get("identityHash")
+          assert v3["version"] == 3 and v3.get("identityHash")
+          print("Historical Room v2 and committed Room v3 schema fixtures are present")
           PY
 
       - name: Run unit tests
@@ -155,11 +159,9 @@ jobs:
           }, journal_fields
 
           committed_v3 = app_dir / "3.json.gz"
-          if committed_v3.is_file():
-              compare_generated(v3_path, committed_v3, 3)
-              print("Room v3 generated schema matches its committed compressed snapshot")
-          else:
-              print("Room v3 schema bootstrap: generated and structurally validated; add 3.json.gz from this artifact before release.")
+          assert committed_v3.is_file(), "Committed Room v3 compressed schema snapshot is missing"
+          compare_generated(v3_path, committed_v3, 3)
+          print("Room v3 generated schema matches its committed compressed snapshot byte-for-byte")
 
           print(
               "Room v1 fixture + v2 historical schema + v3 database verified; "
