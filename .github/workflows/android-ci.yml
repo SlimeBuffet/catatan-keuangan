@@ -112,7 +112,7 @@ jobs:
                       assert old_fields[column] == new_fields[column], (
                           f"Legacy category column changed: {column}"
                       )
-                  assert new_fields["parentId"]["notNull"] is False
+                  assert new_fields["parentId"].get("notNull", False) is False
               else:
                   assert old_fields == new_fields, f"Unexpected v1/v2 fields changed: {table_name}"
                   assert old["createSql"] == new["createSql"], (
