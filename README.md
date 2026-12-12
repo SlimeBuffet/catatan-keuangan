@@ -56,7 +56,7 @@ app/build/outputs/apk/debug/app-debug.apk
 
 Gradle Wrapper (`gradlew` / `gradlew.bat`) mengunci Gradle 9.9.3 dan memverifikasi checksum distribusi sebelum dipakai. Gunakan `./gradlew` di Linux/macOS atau `gradlew.bat` di Windows. GitHub Actions memakai wrapper yang sama pada push dan pull request. Artefak APK debug hanya diunggah bila seluruh langkah verifikasi berhasil.
 
-Lihat `TOOLCHAIN.md`, `PIPELINE.md`, dan `VERIFICATION.md` untuk detail lingkungan dan hasil pengujian terakhir.
+Lihat `TOOLCHAIN.md`, `PIPELINE.md`, `RELEASE.md`, `VERSIONING.md`, dan `VERIFICATION.md` untuk detail build, dry-run release, produksi, dan versioning.
 
 ## Keamanan repository
 
