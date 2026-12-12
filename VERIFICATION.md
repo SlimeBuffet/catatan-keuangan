@@ -7,7 +7,7 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 ## 1. Status verifikasi
 
-**Belum dinyatakan production-ready.** CI #180 pada HEAD `7ef8813` lulus penuh: 152 unit test, Room schema v1/v2 parity, debug APK, dan lint dengan `abortOnError=true`. Laporan lint #180 berisi 0 error, 28 warning, 19 hint. Sebagian warning adalah dependency/SDK/ABI yang sengaja dipin; warning resource/icon dan hint Compose sedang ditangani bertahap. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat dan performance benchmark belum dilakukan.
+**Belum dinyatakan production-ready.** CI #182 pada HEAD `97236f8` lulus penuh: 152 unit test, Room schema v1/v2 parity, APK debug, dan `lintDebug` dengan `abortOnError=true`. Laporan lint #182 berisi **0 error, 0 hint, dan 20 warning**. Warning tersisa terkait pembaruan target/compile SDK dan dependency, dukungan ABI ChromeOS, serta bentuk/duplikasi asset launcher. Warning ini bukan kegagalan build; peningkatan SDK/dependency tetap perlu diuji terpisah sebelum diadopsi. Pengujian perangkat fisik, kamera/OCR fisik, TalkBack, font scaling, restore di perangkat dan performance benchmark belum dilakukan.
 
 ## 2. Perbaikan yang tersedia pada branch
 
@@ -37,9 +37,9 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 ## 3. Bukti database dan migrasi
 
 - Database Room produksi tetap pada versi 2; migrasi terdaftar adalah `MIGRATION_1_2`.
-- CI #180 dan #181 menjalankan **152 unit tests, 0 failures, 0 errors, 0 skipped**.
-- Dalam run #174, `RoomMigrationIntegrationTest` lulus pada kedua kasus: preservasi data versi 1 dan perbaikan hirarki/preset.
-- Snapshot v1 adalah schema fixture dari `LegacyV1Database` di source test, dengan entitas historis yang sama dan tabel kategori tanpa `parentId`. Ini bukan klaim bahwa JSON fixture tersebut diekstrak dari database milik pengguna.
+- CI #180, #181, dan #182 masing-masing menjalankan **152 unit tests, 0 failures, 0 errors, 0 skipped**. Untuk HEAD saat ini, bukti utama adalah [CI #182](https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48926139157).
+- Dalam CI #182, `RoomMigrationIntegrationTest` serta `Migration1To2Test` lulus; dua integration cases memeriksa pembukaan database fixture v1 oleh Room v2, preservasi data, dan perbaikan hirarki/preset.
+- Snapshot v1 adalah fixture tes `LegacyV1Database` yang dibangun dari model entitas v1: 13 tabel sama seperti Room v2 dan tabel kategori tanpa `parentId`. Uji integrasi benar-benar membuka database fixture itu menggunakan Room v2 dan migrasi produksi. Fixture ini **bukan salinan database produksi milik pengguna**; variasi schema dari rilis lama yang pernah terpasang di perangkat nyata tetap perlu diuji saat upgrade.
 - Snapshot v2 adalah schema produksi `AppDatabase`. Keduanya memiliki 13 tabel/entity yang sama; perbedaan schema yang diharapkan hanya kolom nullable `categories.parentId`.
 - Jangan menambah versi database baru sebelum fixture ini tetap lulus dan jika ada perubahan schema selanjutnya, tambahkan migrasi dan fixture berikutnya.
 - Jangan menambahkan `fallbackToDestructiveMigration`; database pengguna tidak boleh dihapus diam-diam.
@@ -48,11 +48,11 @@ Pull request: [#1](https://github.com/SlimeBuffet/catatan-keuangan/pull/1).
 
 | Area | Bukti wajib |
 |---|---|
-| Unit test | 152/152 PASS pada CI #180; jalankan kembali untuk setiap HEAD baru |
+| Unit test | **152/152 PASS pada CI #182** (HEAD `97236f8`); jalankan kembali untuk setiap HEAD baru |
 | Room migration | Database Room v1 fixture dibuka dengan Room v2; 2 integration cases PASS |
 | Room schema | Snapshot v1/v2 terversi dan output KSP cocok byte-per-byte |
-| Build | `:app:assembleDebug` PASS pada HEAD terbaru |
-| Lint | CI #181: 0 error, 0 hint, 24 warning. Lima warning logo bitmap location sedang dibersihkan dengan `drawable-nodpi`; warning launcher art/dependency/ABI tetap ditinjau tanpa perubahan perilaku |
+| Build | `:app:assembleDebug` PASS pada CI #182; APK debug artifact 46,303,077 bytes (SHA-256 `c14baa1ca48028d871e787b971d7c93f7e6eadc677e060cc7f619ba805e95459`) |
+| Lint | CI #182: **0 error, 0 hint, 20 warning**. Sisanya: SDK/dependency version advisories, ChromeOS x86_64 ABI, launcher XML+PNG duplication, launcher artwork padding (5 density variants), dan duplicate icon contents. Tidak ada lint error/hint; evaluasi upgrade dependency/SDK dilakukan dalam perubahan tersendiri. |
 | Backup encryption | Round-trip, wrong password, ciphertext tampering PASS |
 | Backup restore | Room integration test untuk sesi, kredensial dan ruang aktif PASS |
 | UI | Screenshot 360dp, 393–412dp, 600–840dp dan 840dp+ |
