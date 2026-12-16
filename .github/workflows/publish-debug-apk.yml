@@ -1,0 +1,71 @@
+name: Publish debug APK snapshot
+
+on:
+  push:
+    branches:
+      - delivery/android-debug-apk-2026-12-16
+    paths:
+      - .github/workflows/publish-debug-apk.yml
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-debug-apk-snapshot
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Copy verified CI APK into repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout delivery branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Download existing successful CI artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: "16621592592"
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: "48986017046"
+          path: incoming
+
+      - name: Verify and prepare APK snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s incoming/app-debug.apk
+          mkdir -p downloads
+          install -m 0644 incoming/app-debug.apk downloads/Catatan-Keuangan-debug.apk
+          (
+            cd downloads
+            sha256sum Catatan-Keuangan-debug.apk > Catatan-Keuangan-debug.apk.sha256
+          )
+          cat > downloads/README.md <<'EOF'
+          # Catatan Keuangan — Android debug APK
+
+          This is a debug/test build copied from the successful GitHub Actions run below.
+
+          - App version: 1.0.0 (versionCode 8)
+          - Application ID: id.catatan.keuangan
+          - CI source commit: 92b09a310f99c48ddd6a1e48e06d13840446f5fd
+          - CI run: https://github.com/SlimeBuffet/catatan-keuangan/actions/runs/48986017046
+          - APK signing: temporary CI debug key; testing only, not a production signing identity.
+
+          Verify the file with `sha256sum -c Catatan-Keuangan-debug.apk.sha256` before installing.
+          EOF
+
+      - name: Commit APK snapshot to this delivery branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add downloads/
+          git commit -m "build: add Catatan Keuangan Android debug APK snapshot"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
